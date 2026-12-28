@@ -13,7 +13,7 @@ A responsive, client-side single-page app for parents to track prepared and cons
 - **Filters:** last 7/30/90 days, all time or custom range, applied to Statistics, Charts and History. Today's total and today's count always reflect today in Asia/Manila.
 - **History:** completed records grouped by consumption date with daily totals; edit prepared/consumed amounts or delete with confirmation.
 - **Data:** automatic IndexedDB persistence, JSON/CSV export and validated import (merges by id; nothing is saved if any record is invalid).
-- **Multi-device sync (optional):** email magic-link sign-in through Supabase syncs records across devices. IndexedDB remains the local store; sync is last-write-wins by revision timestamp with delete tombstones, pulls on sign-in/focus/online/30s interval and pushes after local changes, with realtime updates when enabled. Without Supabase env vars the Sync button is hidden and the app is fully local.
+- **Multi-device sync (optional):** email magic-link sign-in through Supabase syncs records across devices, restricted to a single configured email. IndexedDB remains the local store; sync is last-write-wins by revision timestamp with delete tombstones, pulls on sign-in/focus/online/30s interval and pushes after local changes, with realtime updates when enabled. When signed in, sync runs silently with no controls; when signed out, a single **Sign in to sync** button emails a link to the configured address. Without Supabase env vars the controls are hidden and the app is fully local.
 
 ## Calculation notes
 
@@ -48,8 +48,8 @@ npm run lint      # lint with oxlint
 3. In **Authentication → URL Configuration**, set the Site URL and add redirect URLs for each origin you use (e.g. `http://localhost:5173` and your Vercel URL).
 4. Keep the **Email** provider enabled (magic links are sent by Supabase).
 5. Under **Authentication → Sign In / Providers** (general configuration), disable **Allow new users to sign up** so only accounts you create can sign in. In **Authentication → Users**, create each household account (or use **Generate link → Magic link** for the first sign-in).
-6. Copy `.env.example` to `.env` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**. Add the same variables in Vercel for deployment.
-7. Open the app → **Sync** → enter your email → open the magic link. Sign in with the same email on each device to share data. The app never creates accounts (`shouldCreateUser: false`).
+6. Copy `.env.example` to `.env` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**, plus `VITE_SYNC_EMAIL` with the single household email. Add the same variables in Vercel for deployment.
+7. Open the app → **Sign in to sync** → open the magic link sent to the configured email. Repeat once per device; after signing in the controls disappear and sync runs in the background. The app never creates accounts (`shouldCreateUser: false`) and only ever requests links for `VITE_SYNC_EMAIL`.
 
 The anon key is safe in the browser because row-level security restricts every row to its owner (`auth.uid() = user_id`), and signups are disabled. Notes: Supabase's built-in email sender has rate limits (fine for one household); IndexedDB data on each device is merged into the shared table on first sync, and deletions propagate via tombstones.
 

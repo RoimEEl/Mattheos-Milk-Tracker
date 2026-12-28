@@ -55,7 +55,7 @@ Design doc: `docs/superpowers/specs/2026-12-28-breastmilk-design.md`.
 - **Tests:** lifecycle, validation, pending persistence, history edit, statistics split, series builders, transfer round-trip/back-compat.
 
 ## Multi-device sync (post-v1)
-- **Auth:** Supabase email magic link (`signInWithOtp`), session persisted by supabase-js; Sync controls in Header show sign-in form when signed out, email + status + Sign out when signed in; hidden when env vars are missing.
+- **Auth:** Supabase email magic link (`signInWithOtp`) for the single `VITE_SYNC_EMAIL` address, session persisted by supabase-js; Sync controls in Header show one "Sign in to sync" button when signed out and are hidden once signed in (silent background sync); hidden when env vars or sync email are missing.
 - **Storage:** Supabase table `feeding_records` (`id`, `user_id`, `record jsonb`, `updated_at`, `deleted`) with owner-scoped RLS (`auth.uid() = user_id`) for authenticated users; schema in `docs/supabase-schema.sql`, migration in `docs/supabase-migrate-user-id.sql`. Local Dexie v2 adds `tombstones` table.
 - **Merge (`syncMerge.ts`):** last-write-wins using `updatedAt ?? createdAt` (deletions use `deletedAt`); local tombstones propagate deletes; newer remote edits resurrect deleted records. Remote timestamps normalized to ISO. Invalid remote records ignored.
 - **Engine (`syncEngine.ts`):** pulls only rows owned by the signed-in user, tags pushes with `user_id`, merges, writes local changes, upserts pushed rows, removes pushed tombstones; triggers on auth sign-in, local mutations (400 ms debounce), owner-filtered realtime `postgres_changes`, window focus/online, and 30 s interval; offline shows status and waits for `online`. Works fully local when unconfigured.
