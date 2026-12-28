@@ -1,0 +1,176 @@
+import { Pencil, Trash2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { editRecordAmounts, removeRecord } from '../../lib/recordStore'
+import { formatOz } from '../../lib/format'
+import { formatElapsed, formatManilaDateTime } from '../../lib/time'
+import type { FeedingRecord } from '../../types/feeding'
+
+interface HistoryItemProps {
+  record: FeedingRecord
+}
+
+/** One completed feeding record with edit and confirmed delete. */
+export function HistoryItem({ record }: HistoryItemProps) {
+  const [editing, setEditing] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [prepared, setPrepared] = useState('')
+  const [consumed, setConsumed] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const duration = formatElapsed(Date.parse(record.consumedAt!) - Date.parse(record.preparedAt))
+  const remaining = record.preparedAmount - (record.consumedAmount ?? 0)
+
+  const startEdit = () => {
+    setPrepared(String(record.preparedAmount))
+    setConsumed(String(record.consumedAmount ?? 0))
+    setError(null)
+    setEditing(true)
+  }
+
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault()
+    const preparedValue = Number(prepared)
+    const consumedValue = Number(consumed)
+    if (prepared.trim() === '' || !Number.isFinite(preparedValue) || preparedValue <= 0) {
+      setError('Prepared amount must be greater than 0 oz.')
+      return
+    }
+    if (consumed.trim() === '' || !Number.isFinite(consumedValue)) {
+      setError('Enter a consumed amount.')
+      return
+    }
+    if (consumedValue < 0 || consumedValue > preparedValue) {
+      setError('Consumed amount must be between 0 and the prepared amount.')
+      return
+    }
+    await editRecordAmounts(record.id, {
+      preparedAmount: preparedValue,
+      consumedAmount: consumedValue,
+    })
+    setEditing(false)
+    setError(null)
+  }
+
+  if (editing) {
+    return (
+      <form
+        onSubmit={handleSave}
+        noValidate
+        className="rounded-xl border border-sage/30 bg-ivory p-4"
+        aria-label="Edit feeding"
+      >
+        <p className="text-xs">Prepared: {formatManilaDateTime(record.preparedAt)}</p>
+        <p className="text-xs">Consumed: {formatManilaDateTime(record.consumedAt!)}</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <label className="text-xs font-medium text-forest">
+            Prepared amount (oz)
+            <input
+              type="number"
+              step="any"
+              value={prepared}
+              onChange={(e) => setPrepared(e.target.value)}
+              className="mt-1 block w-28 rounded-xl border border-sage/40 bg-card px-2 py-1.5 text-sm text-forest"
+            />
+          </label>
+          <label className="text-xs font-medium text-forest">
+            Consumed amount (oz)
+            <input
+              type="number"
+              step="any"
+              value={consumed}
+              onChange={(e) => setConsumed(e.target.value)}
+              className="mt-1 block w-28 rounded-xl border border-sage/40 bg-card px-2 py-1.5 text-sm text-forest"
+            />
+          </label>
+        </div>
+        {error && (
+          <p role="alert" className="mt-2 text-xs font-medium text-coral">
+            {error}
+          </p>
+        )}
+        <div className="mt-3 flex gap-2">
+          <button
+            type="submit"
+            className="rounded-xl bg-sage px-4 py-1.5 text-sm font-semibold text-forest"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="rounded-xl bg-soft-sage px-4 py-1.5 text-sm font-medium text-forest"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    )
+  }
+
+  return (
+    <article className="rounded-xl border border-sage/25 bg-ivory p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 text-sm">
+          <p className="text-xs text-muted">
+            Prepared {formatManilaDateTime(record.preparedAt)} · Consumed{' '}
+            {formatManilaDateTime(record.consumedAt!)}
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-forest">
+            <span>
+              Prepared <strong>{formatOz(record.preparedAmount)} oz</strong>
+            </span>
+            <span>
+              Consumed <strong>{formatOz(record.consumedAmount ?? 0)} oz</strong>
+            </span>
+            <span>
+              Remaining <strong>{formatOz(remaining)} oz</strong>
+            </span>
+            <span>
+              Duration <strong>{duration}</strong>
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {confirmingDelete ? (
+            <>
+              <span className="text-xs font-medium text-forest">Delete this record?</span>
+              <button
+                type="button"
+                onClick={() => void removeRecord(record.id)}
+                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-white"
+              >
+                Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                className="rounded-xl bg-soft-sage px-3 py-1.5 text-sm font-medium text-forest"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={startEdit}
+                aria-label="Edit feeding"
+                className="rounded-xl bg-powder p-2 text-forest"
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                aria-label="Delete feeding"
+                className="rounded-xl bg-peach p-2 text-forest"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}
