@@ -47,3 +47,28 @@ export function formatManilaTime(iso: string): string {
 export function formatDateKey(key: string): string {
   return dateKeyFormatter.format(new Date(`${key}T00:00:00.000Z`))
 }
+
+const shortDateFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  month: 'short',
+  day: 'numeric',
+})
+
+const shortDateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+})
+
+/** Format a date key compactly for chart axes, e.g. "Dec 28". */
+export function formatShortDate(key: string): string {
+  return shortDateFormatter.format(new Date(`${key}T00:00:00.000Z`))
+}
+
+/** Format an ISO instant compactly for chart axes, e.g. "Dec 28, 12:30 AM". */
+export function formatShortDateTime(iso: string): string {
+  return shortDateTimeFormatter.format(new Date(iso))
+}
