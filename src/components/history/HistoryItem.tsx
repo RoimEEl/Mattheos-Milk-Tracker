@@ -137,7 +137,7 @@ export function HistoryItem({ record }: HistoryItemProps) {
               <button
                 type="button"
                 onClick={() => void removeRecord(record.id)}
-                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-white"
+                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-forest"
               >
                 Delete
               </button>
@@ -155,7 +155,8 @@ export function HistoryItem({ record }: HistoryItemProps) {
                 type="button"
                 onClick={startEdit}
                 aria-label="Edit feeding"
-                className="rounded-xl bg-powder p-2 text-forest"
+                title="Edit amounts"
+                className="rounded-xl bg-powder p-2 text-forest transition hover:brightness-95"
               >
                 <Pencil className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -163,7 +164,8 @@ export function HistoryItem({ record }: HistoryItemProps) {
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
                 aria-label="Delete feeding"
-                className="rounded-xl bg-peach p-2 text-forest"
+                title="Delete record"
+                className="rounded-xl bg-peach p-2 text-forest transition hover:brightness-95"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>

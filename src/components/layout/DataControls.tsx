@@ -46,21 +46,21 @@ export function DataControls() {
       <button
         type="button"
         onClick={() => exportFile('json')}
-        className="flex items-center gap-1 rounded-xl bg-powder px-3 py-2 text-sm font-medium text-forest"
+        className="flex items-center gap-1 rounded-xl bg-powder px-3 py-2 text-sm font-medium text-forest transition hover:brightness-95"
       >
         <Download className="h-4 w-4" aria-hidden="true" /> JSON
       </button>
       <button
         type="button"
         onClick={() => exportFile('csv')}
-        className="flex items-center gap-1 rounded-xl bg-powder px-3 py-2 text-sm font-medium text-forest"
+        className="flex items-center gap-1 rounded-xl bg-powder px-3 py-2 text-sm font-medium text-forest transition hover:brightness-95"
       >
         <Download className="h-4 w-4" aria-hidden="true" /> CSV
       </button>
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        className="flex items-center gap-1 rounded-xl border border-sage px-3 py-2 text-sm font-medium text-forest"
+        className="flex items-center gap-1 rounded-xl border border-sage bg-card px-3 py-2 text-sm font-medium text-forest transition hover:bg-soft-sage"
       >
         <Upload className="h-4 w-4" aria-hidden="true" /> Import
       </button>
