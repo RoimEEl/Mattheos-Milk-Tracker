@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Analytics } from './components/analytics/Analytics'
-import { Dashboard } from './components/dashboard/Dashboard'
 import { History } from './components/history/History'
 import { Header } from './components/layout/Header'
 import { PreparationForm } from './components/preparation/PreparationForm'
@@ -21,11 +20,10 @@ export default function App() {
     <div className="min-h-screen bg-ivory">
       <Header />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        <Dashboard />
         <PreparationForm />
         <FilterBar value={period} onChange={setPeriod} />
-        <Statistics />
-        <Analytics />
+        <Statistics period={period} />
+        <Analytics period={period} />
         <History period={period} />
       </main>
     </div>
