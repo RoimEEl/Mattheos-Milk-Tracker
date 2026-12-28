@@ -7,8 +7,10 @@ import {
   buildDurationSeries,
   buildWeeklySeries,
   calculateStats,
+  durationMinutes,
   manilaDateKey,
   manilaHour,
+  remainingOz,
   resolvePeriod,
   todayDateKey,
   weekStartKey,
@@ -176,5 +178,28 @@ describe('chart series', () => {
       { id: 'r1', consumedAt: '2026-12-28T00:00:00.000Z', minutes: 20 },
       { id: 'r2', consumedAt: '2026-12-28T01:30:00.000Z', minutes: 30 },
     ])
+  })
+})
+
+describe('record helpers', () => {
+  it('computes remaining milk', () => {
+    expect(remainingOz(record({ id: 'x', preparedAmount: 5, consumedAmount: 3.25 }))).toBe(1.75)
+  })
+
+  it('computes elapsed duration for active and fixed duration for completed records', () => {
+    const active = record({
+      id: 'a',
+      status: 'active',
+      consumedAt: null,
+      consumedAmount: null,
+      preparedAt: '2026-12-28T03:30:00.000Z',
+    })
+    expect(durationMinutes(active, NOW)).toBe(30)
+    const done = record({
+      id: 'd',
+      preparedAt: '2026-12-27T16:00:00.000Z',
+      consumedAt: '2026-12-27T16:45:00.000Z',
+    })
+    expect(durationMinutes(done, NOW)).toBe(45)
   })
 })

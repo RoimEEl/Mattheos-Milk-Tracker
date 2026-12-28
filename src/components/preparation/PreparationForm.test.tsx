@@ -59,6 +59,59 @@ describe('PreparationForm and active timers', () => {
     expect(screen.getByLabelText('Elapsed time')).toHaveTextContent('00:00:11')
   })
 
+  it('tracks multiple active feedings independently and restores them after reopening', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-12-28T01:00:00.000Z'))
+    await act(async () => {
+      await addPreparedRecord(3)
+    })
+    await act(async () => {
+      vi.setSystemTime(new Date('2026-12-28T01:00:20.000Z'))
+      await addPreparedRecord(4.5)
+    })
+    await act(async () => {
+      vi.setSystemTime(new Date('2026-12-28T01:00:25.000Z'))
+    })
+    const { unmount } = render(<PreparationForm />)
+    const timers = screen.getAllByLabelText('Elapsed time').map((t) => t.textContent)
+    expect(timers.sort()).toEqual(['00:00:05', '00:00:25'])
+    expect(screen.getByText('3 oz prepared')).toBeInTheDocument()
+    expect(screen.getByText('4.5 oz prepared')).toBeInTheDocument()
+
+    unmount()
+    await act(async () => {
+      await refreshRecords()
+    })
+    render(<PreparationForm />)
+    const restored = screen.getAllByLabelText('Elapsed time').map((t) => t.textContent)
+    expect(restored.sort()).toEqual(['00:00:05', '00:00:25'])
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000)
+    })
+    const ticked = screen.getAllByLabelText('Elapsed time').map((t) => t.textContent)
+    expect(ticked.sort()).toEqual(['00:00:06', '00:00:26'])
+  })
+
+  it('supports long durations and midnight crossings from timestamps', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-12-29T06:00:00.000Z'))
+    await db.records.put({
+      id: 'long',
+      preparedAmount: 4,
+      consumedAmount: null,
+      preparedAt: '2026-12-28T00:00:00.000Z', // 30 hours earlier, crosses midnight
+      consumedAt: null,
+      status: 'active',
+      createdAt: '2026-12-28T00:00:00.000Z',
+    })
+    await act(async () => {
+      await refreshRecords()
+    })
+    render(<PreparationForm />)
+    expect(screen.getByLabelText('Elapsed time')).toHaveTextContent('30:00:00')
+  })
+
   it('CONSUMED captures the click time and completes the record', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-28T01:00:00.000Z'))
