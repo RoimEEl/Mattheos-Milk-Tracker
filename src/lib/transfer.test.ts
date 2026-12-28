@@ -118,6 +118,15 @@ describe('CSV export/import', () => {
     expect(parseImportCSV(csv).records).toEqual(bm)
   })
 
+  it('neutralizes spreadsheet formula triggers and restores them on import', () => {
+    const dangerous = ['=1+1', '+2', '-2', '@cmd'].map((id) => ({ ...sample[0], id }))
+    const csv = exportCSV(dangerous)
+    expect(csv).toContain("'=1+1")
+    expect(csv).not.toContain(',=1+1')
+    expect(csv).toContain("'@cmd")
+    expect(parseImportCSV(csv).records).toEqual(dangerous)
+  })
+
   it('imports legacy CSV exports without a type column as formula', () => {
     const legacyHeader = 'id,status,preparedAmount,consumedAmount,preparedAt,consumedAt,createdAt,updatedAt'
     const row = 'c1,completed,4,3.5,2026-12-28T01:00:00.000Z,2026-12-28T01:30:00.000Z,2026-12-28T01:00:00.000Z,'

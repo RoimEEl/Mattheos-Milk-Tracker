@@ -89,6 +89,30 @@ describe('resolvePeriod', () => {
   it('returns null for all time with no completed records', () => {
     expect(resolvePeriod({ preset: 'all' }, [], NOW)).toBeNull()
   })
+
+  it('caps all time at today when future-dated records exist', () => {
+    const records = [
+      record({ id: 'a', consumedAt: '2026-12-20T02:00:00.000Z' }),
+      record({
+        id: 'future',
+        preparedAt: '2027-01-05T00:00:00.000Z',
+        consumedAt: '2027-01-05T00:30:00.000Z',
+      }),
+    ]
+    expect(resolvePeriod({ preset: 'all' }, records, NOW)).toEqual({
+      start: '2026-12-20',
+      end: '2026-12-28',
+      days: 9,
+    })
+    const futureOnly = [
+      record({
+        id: 'future',
+        preparedAt: '2027-01-05T00:00:00.000Z',
+        consumedAt: '2027-01-05T00:30:00.000Z',
+      }),
+    ]
+    expect(resolvePeriod({ preset: 'all' }, futureOnly, NOW)).toBeNull()
+  })
 })
 
 describe('calculateStats', () => {

@@ -33,8 +33,17 @@ export function exportJSON(records: FeedingRecord[]): string {
   )
 }
 
+const FORMULA_TRIGGER = /^[=+\-@\t\r]/
+
 function csvEscape(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+  // Prefix spreadsheet formula triggers with an apostrophe so CSV opens as text, not formulas.
+  const safe = FORMULA_TRIGGER.test(value) ? `'${value}` : value
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+/** Undo the export apostrophe guard when reading an imported cell back. */
+function restoreCell(value: string): string {
+  return value.startsWith("'") && FORMULA_TRIGGER.test(value.slice(1)) ? value.slice(1) : value
 }
 
 /** Serialize records as CSV with a header row. */
@@ -155,7 +164,7 @@ export function parseImportCSV(text: string): ImportResult {
     }
     const cell = (name: string) => (name in index ? (row[index[name]] ?? '') : '')
     rawList.push({
-      id: cell('id'),
+      id: restoreCell(cell('id')),
       type: cell('type') === '' ? 'formula' : cell('type'),
       status: cell('status'),
       preparedAmount: numberOrNull(cell('preparedAmount')),

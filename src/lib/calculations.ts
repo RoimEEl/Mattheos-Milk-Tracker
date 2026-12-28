@@ -96,9 +96,9 @@ export function resolvePeriod(
     const completed = records.filter(isCompleted)
     if (completed.length === 0) return null
     const earliest = completed.map((r) => manilaDateKey(r.consumedAt)).sort()[0]
-    const latest = completed.map((r) => manilaDateKey(r.consumedAt)).sort().at(-1)!
-    const end = latest > today ? latest : today
-    return { start: earliest, end, days: inclusiveDays(earliest, end) }
+    // All time always ends today; future-dated records are excluded until that day arrives.
+    if (earliest > today) return null
+    return { start: earliest, end: today, days: inclusiveDays(earliest, today) }
   }
 
   const days = PRESET_DAYS[selection.preset]

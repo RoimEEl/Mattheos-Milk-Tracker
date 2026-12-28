@@ -16,6 +16,8 @@ export function HistoryItem({ record }: HistoryItemProps) {
   const [prepared, setPrepared] = useState('')
   const [consumed, setConsumed] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const isBreastmilk = record.type === 'breastmilk'
   const duration = formatElapsed(Date.parse(record.consumedAt!) - Date.parse(record.preparedAt))
@@ -46,12 +48,13 @@ export function HistoryItem({ record }: HistoryItemProps) {
       return
     }
 
+    let changes: { preparedAmount?: number; consumedAmount: number }
     if (isBreastmilk) {
       if (consumedValue < 0) {
         setError('Consumed amount must be 0 oz or greater.')
         return
       }
-      await editRecordAmounts(record.id, { consumedAmount: consumedValue })
+      changes = { consumedAmount: consumedValue }
     } else {
       const preparedValue = Number(prepared)
       if (prepared.trim() === '' || !Number.isFinite(preparedValue) || preparedValue <= 0) {
@@ -62,13 +65,27 @@ export function HistoryItem({ record }: HistoryItemProps) {
         setError('Consumed amount must be between 0 and the prepared amount.')
         return
       }
-      await editRecordAmounts(record.id, {
-        preparedAmount: preparedValue,
-        consumedAmount: consumedValue,
-      })
+      changes = { preparedAmount: preparedValue, consumedAmount: consumedValue }
     }
-    setEditing(false)
-    setError(null)
+    try {
+      await editRecordAmounts(record.id, changes)
+      setEditing(false)
+      setError(null)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not save changes. Please try again.')
+    }
+  }
+
+  const handleDelete = async () => {
+    if (deleting) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await removeRecord(record.id)
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete record. Please try again.')
+      setDeleting(false)
+    }
   }
 
   if (editing) {
@@ -167,8 +184,9 @@ export function HistoryItem({ record }: HistoryItemProps) {
               <span className="text-xs font-medium text-forest">Delete this record?</span>
               <button
                 type="button"
-                onClick={() => void removeRecord(record.id)}
-                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-[#1f2a27]"
+                onClick={() => void handleDelete()}
+                disabled={deleting}
+                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-[#1f2a27] disabled:opacity-60"
               >
                 Delete
               </button>
@@ -204,6 +222,11 @@ export function HistoryItem({ record }: HistoryItemProps) {
           )}
         </div>
       </div>
+      {deleteError && (
+        <p role="alert" className="mt-2 text-xs font-medium text-coral-dark">
+          {deleteError}
+        </p>
+      )}
     </article>
   )
 }

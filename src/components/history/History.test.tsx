@@ -137,6 +137,26 @@ describe('History', () => {
     })
   })
 
+  it('surfaces edit and delete failures', async () => {
+    render(<History period={{ preset: '7d' }} />)
+    const putSpy = vi.spyOn(db.records, 'put').mockRejectedValueOnce(new Error('Disk full'))
+    fireEvent.click((await screen.findAllByLabelText('Edit feeding'))[0])
+    fireEvent.change(screen.getByLabelText('Consumed amount (oz)'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Disk full')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    expect((await getAllRecords()).find((r) => r.id === 'r1')?.consumedAmount).toBe(4)
+    putSpy.mockRestore()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    const deleteSpy = vi.spyOn(db.records, 'delete').mockRejectedValueOnce(new Error('Locked'))
+    fireEvent.click(screen.getAllByLabelText('Delete feeding')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Locked')
+    expect((await getAllRecords()).map((r) => r.id)).toContain('r1')
+    deleteSpy.mockRestore()
+  })
+
   it('deletes only after confirmation', async () => {
     render(<History period={{ preset: '7d' }} />)
     const deleteButtons = await screen.findAllByLabelText('Delete feeding')

@@ -9,6 +9,7 @@ import { ActiveFeedings } from './ActiveFeedings'
 export function PreparationForm() {
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [breastmilkError, setBreastmilkError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [startingBreastmilk, setStartingBreastmilk] = useState(false)
 
@@ -25,6 +26,8 @@ export function PreparationForm() {
     try {
       await addPreparedRecord(value)
       setAmount('')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not save feeding. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -32,10 +35,14 @@ export function PreparationForm() {
 
   const handleBeginBreastmilk = async () => {
     if (startingBreastmilk) return
-    setError(null)
+    setBreastmilkError(null)
     setStartingBreastmilk(true)
     try {
       await beginBreastmilk()
+    } catch (err: unknown) {
+      setBreastmilkError(
+        err instanceof Error ? err.message : 'Could not start breastmilk session. Please try again.',
+      )
     } finally {
       setStartingBreastmilk(false)
     }
@@ -82,6 +89,11 @@ export function PreparationForm() {
             >
               <Heart className="h-4 w-4" aria-hidden="true" /> Begin breastmilk
             </button>
+            {breastmilkError && (
+              <p role="alert" className="mt-2 text-xs font-medium text-coral-dark">
+                {breastmilkError}
+              </p>
+            )}
           </div>
         </div>
         <ActiveFeedings />

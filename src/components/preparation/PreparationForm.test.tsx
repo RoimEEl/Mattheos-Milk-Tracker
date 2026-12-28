@@ -118,6 +118,27 @@ describe('PreparationForm and active timers', () => {
     expect(screen.getByLabelText('Elapsed time')).toHaveTextContent('30:00:00')
   })
 
+  it('surfaces storage failures for formula and breastmilk starts', async () => {
+    const addSpy = vi.spyOn(db.records, 'add').mockRejectedValue(new Error('Storage full'))
+    render(<PreparationForm />)
+    fireEvent.change(screen.getByLabelText('Amount prepared (oz)'), {
+      target: { value: '4' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Storage full')
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: /Begin breastmilk/ }))
+    await waitFor(() =>
+      expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([
+        'Storage full',
+        'Storage full',
+      ]),
+    )
+    expect(screen.getByRole('button', { name: /Begin breastmilk/ })).toBeEnabled()
+    addSpy.mockRestore()
+  })
+
   it('ignores a rapid double submit', async () => {
     render(<PreparationForm />)
     fireEvent.change(screen.getByLabelText('Amount prepared (oz)'), {
