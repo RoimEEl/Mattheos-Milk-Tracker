@@ -47,8 +47,9 @@ npm run lint      # lint with oxlint
 2. In the SQL Editor, run [`docs/supabase-schema.sql`](docs/supabase-schema.sql) (table, row-level security, realtime publication).
 3. In **Authentication → URL Configuration**, set the Site URL and add redirect URLs for each origin you use (e.g. `http://localhost:5173` and your Vercel URL).
 4. Keep the **Email** provider enabled (magic links are sent by Supabase).
-5. Copy `.env.example` to `.env` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**. Add the same variables in Vercel for deployment.
-6. Open the app → **Sync** → enter your email → open the magic link. Sign in with the same email on each device to share data.
+5. Under **Authentication → Sign In / Providers** (general configuration), disable **Allow new users to sign up** so only accounts you create can sign in. In **Authentication → Users**, create each household account (or use **Generate link → Magic link** for the first sign-in).
+6. Copy `.env.example` to `.env` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**. Add the same variables in Vercel for deployment.
+7. Open the app → **Sync** → enter your email → open the magic link. Sign in with the same email on each device to share data. The app never creates accounts (`shouldCreateUser: false`).
 
 The anon key is safe in the browser because row-level security restricts the table to authenticated users. Notes: Supabase's built-in email sender has rate limits (fine for one household); IndexedDB data on each device is merged into the shared table on first sync, and deletions propagate via tombstones.
 

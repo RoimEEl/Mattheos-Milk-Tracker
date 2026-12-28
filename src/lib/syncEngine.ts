@@ -136,7 +136,10 @@ export async function sendMagicLink(email: string): Promise<void> {
   if (!client) throw new Error('Sync is not configured.')
   const { error } = await client.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` },
+    options: {
+      shouldCreateUser: false,
+      emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+    },
   })
   if (error) throw new Error(error.message)
 }
