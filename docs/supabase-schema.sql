@@ -10,6 +10,9 @@ create table if not exists public.feeding_records (
 
 alter table public.feeding_records enable row level security;
 
+-- Data API access for signed-in users only (RLS policies below restrict rows).
+grant select, insert, update, delete on public.feeding_records to authenticated;
+
 create policy "Authenticated users can read feeding records"
   on public.feeding_records for select
   to authenticated
