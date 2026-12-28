@@ -21,10 +21,12 @@ const DEBOUNCE_MS = 400
 
 let state: SyncState = { status: 'unconfigured', email: null, lastSyncedAt: null, error: null }
 let client: SupabaseClient | null = null
+let userId: string | null = null
 let busy = false
 let pending = false
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
 let channel: ReturnType<SupabaseClient['channel']> | null = null
+let channelUserId: string | null = null
 const listeners = new Set<() => void>()
 
 function setState(patch: Partial<SyncState>): void {
@@ -51,7 +53,7 @@ export function useSyncState(): SyncState {
 
 /** Pull remote rows, merge last-write-wins with local data, push local changes. */
 export async function syncNow(): Promise<void> {
-  if (!client || !state.email) return
+  if (!client || !userId) return
   if (busy) {
     pending = true
     return
@@ -63,7 +65,10 @@ export async function syncNow(): Promise<void> {
   busy = true
   setState({ status: 'syncing', error: null })
   try {
-    const { data, error } = await client.from(TABLE).select('id, record, updated_at, deleted')
+    const { data, error } = await client
+      .from(TABLE)
+      .select('id, record, updated_at, deleted')
+      .eq('user_id', userId)
     if (error) throw new Error(error.message)
 
     const remoteRows: RemoteRow[] = (data ?? []).map((row) => ({
@@ -88,6 +93,7 @@ export async function syncNow(): Promise<void> {
     if (merge.pushRows.length > 0) {
       const payload = merge.pushRows.map((row) => ({
         id: row.id,
+        user_id: userId,
         record: row.record,
         updated_at: row.updatedAt,
         deleted: row.deleted,
@@ -113,22 +119,32 @@ export async function syncNow(): Promise<void> {
 
 /** Schedule a debounced sync after a local mutation. */
 export function requestSync(): void {
-  if (!client || !state.email) return
+  if (!client || !userId) return
   clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => void syncNow(), DEBOUNCE_MS)
 }
 
 function subscribeRealtime(): void {
-  if (!client || channel) return
+  if (!client || !userId) return
+  if (channel) {
+    if (channelUserId === userId) return
+    unsubscribeRealtime()
+  }
+  channelUserId = userId
   channel = client
-    .channel('feeding_records_sync')
-    .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => requestSync())
+    .channel(`feeding_records_sync_${userId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: TABLE, filter: `user_id=eq.${userId}` },
+      () => requestSync(),
+    )
     .subscribe()
 }
 
 function unsubscribeRealtime(): void {
   if (client && channel) void client.removeChannel(channel)
   channel = null
+  channelUserId = null
 }
 
 /** Send a magic sign-in link to the given email address. */
@@ -161,6 +177,7 @@ export function initSync(supabase: SupabaseClient | null): () => void {
 
   const { data: authSubscription } = supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user) {
+      userId = session.user.id
       setState({ email: session.user.email ?? null, error: null })
       // Defer Supabase calls out of the auth callback to avoid lock deadlocks.
       setTimeout(() => {
@@ -168,6 +185,7 @@ export function initSync(supabase: SupabaseClient | null): () => void {
         void syncNow()
       }, 0)
     } else {
+      userId = null
       unsubscribeRealtime()
       setState({ status: 'signed-out', email: null, lastSyncedAt: null, error: null })
     }
@@ -189,6 +207,7 @@ export function initSync(supabase: SupabaseClient | null): () => void {
     authSubscription.subscription.unsubscribe()
     unsubscribeRealtime()
     client = null
+    userId = null
     busy = false
     pending = false
     setState({ status: 'unconfigured', email: null, lastSyncedAt: null, error: null })
