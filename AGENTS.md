@@ -18,6 +18,7 @@ A responsive, client-side **SPA** for parents to track prepared and consumed mil
 - **Filters:** Last 7, 30 or 90 days, all time, or custom range, applied to Statistics, Charts and History. Today's total and today's completed sessions cards always reflect the current day in Asia/Manila regardless of the filter; all other stats and charts use the selected period.
 - **History:** Completed formula and breastmilk records, newest first, grouped by consumption date with daily totals. Type badge shown per record. Formula rows show preparation and consumption date/time, prepared, consumed and remaining oz, and duration; breastmilk rows show Started, Ended, consumed oz and duration. Only amounts are editable (formula: prepared and consumed; breastmilk: consumed only); timestamps are never editable. Records can be deleted with confirmation. Recalculation follows edits and deletes.
 - **Data:** Auto-save, restore active timers, preserve history, export to JSON or CSV, import previous exports and handle corrupted or missing data gracefully.
+- **Multi-device sync (optional):** Email magic-link sign-in via Supabase Auth. A single `feeding_records` table (`id`, `record jsonb`, `updated_at`, `deleted`) with row-level security for authenticated users. Local IndexedDB remains primary; sync pulls remote rows, merges last-write-wins by `updatedAt ?? createdAt`, pushes local changes and delete tombstones, and refreshes via realtime plus focus/online/30 s polling and debounced post-mutation pushes. Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` env vars the Sync UI is hidden and the app stays fully local.
 
 ## Calculation rules
 - **Combined types:** totals, averages, session counts and latest feeding include formula and breastmilk; statistics cards show the formula/breastmilk split in their hints. Formula and breastmilk are tracked as separate series in charts. Chart duration/consumption uses each type's elapsed time (breastmilk start to end, formula prepared to consumed).
@@ -30,13 +31,13 @@ A responsive, client-side **SPA** for parents to track prepared and consumed mil
 - The app timezone is fixed to **Asia/Manila** for all date grouping, "today", display and calculations. Midnight-crossing sessions must work correctly, and active records are excluded from consumption stats.
 
 ## Tech and data
-- **Stack:** React, TypeScript, Vite, Tailwind CSS, Recharts, Lucide React, date-fns, Dexie.js (IndexedDB); dev-only: Vitest, React Testing Library. Configuration for Vercel only (no deployment performed by agents).
-- **Architecture:** No backend or authentication; UI, data and calculation logic are separated
+- **Stack:** React, TypeScript, Vite, Tailwind CSS, Recharts, Lucide React, date-fns, Dexie.js (IndexedDB), @supabase/supabase-js (optional sync); dev-only: Vitest, React Testing Library. Configuration for Vercel only (no deployment performed by agents).
+- **Architecture:** UI, data, calculation and sync logic are separated. No custom backend; optional Supabase (Auth + Postgres + Realtime) provides sync
 - **`FeedingRecord`:** `id`, `type: "formula" | "breastmilk"` (missing type in old data/imports defaults to formula), `preparedAmount: number | null` (null for breastmilk), `consumedAmount: number | null`, `preparedAt: string` (start time for breastmilk), `consumedAt: string | null`, `status: "active" | "pending" | "completed"` (pending only for ended breastmilk awaiting oz), `createdAt: string`, `updatedAt?: string`. CSV adds an optional `type` column; old exports without it import as formula.
 
 ## Scope limits
 - **Ounces only** everywhere, including storage, charts, import and export, with no other units or conversion
-- No accounts, cloud or server database, device sync or healthcare integrations
+- No healthcare integrations; no custom backend. Optional Supabase magic-link sync is allowed (see Multi-device sync)
 - No medical advice, recommendations or diagnosis
 - No automatic preparation or consumption detection
 - No diaper, sleep, growth or medication tracking

@@ -7,6 +7,8 @@ import { Statistics } from './components/statistics/Statistics'
 import { FilterBar } from './components/ui/FilterBar'
 import type { PeriodSelection } from './lib/calculations'
 import { refreshRecords } from './lib/recordStore'
+import { createSupabase } from './lib/supabase'
+import { initSync } from './lib/syncEngine'
 
 /** Root layout: header, preparation, shared period filter and report sections. */
 export default function App() {
@@ -14,6 +16,7 @@ export default function App() {
 
   useEffect(() => {
     void refreshRecords()
+    return initSync(createSupabase())
   }, [])
 
   return (

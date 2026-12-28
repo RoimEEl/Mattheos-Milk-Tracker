@@ -1,5 +1,6 @@
 import { Milk } from 'lucide-react'
 import { DataControls } from './DataControls'
+import { SyncControls } from './SyncControls'
 
 /** Top application bar with the app name, timezone note and data controls. */
 export function Header() {
@@ -13,7 +14,10 @@ export function Header() {
           <h1 className="text-xl font-bold sm:text-2xl">Mattheo's Milk Tracker</h1>
           <p className="text-sm">Prepared and consumed milk · oz · Asia/Manila</p>
         </div>
-        <DataControls />
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <SyncControls />
+          <DataControls />
+        </div>
       </div>
     </header>
   )

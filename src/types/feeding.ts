@@ -19,3 +19,9 @@ export interface FeedingRecord {
   createdAt: string
   updatedAt?: string
 }
+
+/** Local marker for a deleted record so deletions propagate during sync. */
+export interface Tombstone {
+  id: string
+  deletedAt: string
+}

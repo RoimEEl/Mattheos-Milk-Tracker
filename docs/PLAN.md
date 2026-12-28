@@ -53,3 +53,10 @@ Design doc: `docs/superpowers/specs/2026-12-28-breastmilk-design.md`.
 - **Charts:** Soft Rose `#E8B4C0` for breastmilk; daily and duration charts use two lines (formula keeps its color), weekly and distribution use grouped side-by-side bars; legends and tooltips name both series.
 - **Transfer:** CSV adds optional `type` column (old files import as formula); JSON carries `type`.
 - **Tests:** lifecycle, validation, pending persistence, history edit, statistics split, series builders, transfer round-trip/back-compat.
+
+## Multi-device sync (post-v1)
+- **Auth:** Supabase email magic link (`signInWithOtp`), session persisted by supabase-js; Sync controls in Header show sign-in form when signed out, email + status + Sign out when signed in; hidden when env vars are missing.
+- **Storage:** Supabase table `feeding_records` (`id`, `record jsonb`, `updated_at`, `deleted`) with RLS for authenticated users; schema in `docs/supabase-schema.sql`. Local Dexie v2 adds `tombstones` table.
+- **Merge (`syncMerge.ts`):** last-write-wins using `updatedAt ?? createdAt` (deletions use `deletedAt`); local tombstones propagate deletes; newer remote edits resurrect deleted records. Remote timestamps normalized to ISO. Invalid remote records ignored.
+- **Engine (`syncEngine.ts`):** pulls all rows, merges, writes local changes, upserts pushed rows, removes pushed tombstones; triggers on auth sign-in, local mutations (400 ms debounce), realtime `postgres_changes`, window focus/online, and 30 s interval; offline shows status and waits for `online`. Works fully local when unconfigured.
+- **Tests:** merge scenarios, sync controls UI states and magic-link/error flows.

@@ -170,9 +170,12 @@ export async function updateRecordAmounts(
   return valid
 }
 
-/** Delete a feeding record by id. */
+/** Delete a feeding record by id, recording a tombstone so the delete can sync. */
 export async function deleteRecord(id: string): Promise<void> {
-  await db.records.delete(id)
+  await db.transaction('rw', db.records, db.tombstones, async () => {
+    await db.records.delete(id)
+    await db.tombstones.put({ id, deletedAt: new Date().toISOString() })
+  })
 }
 
 /** Load all valid records; corrupted stored entries are ignored. */
