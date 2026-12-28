@@ -49,6 +49,8 @@ npm run lint      # lint with oxlint
 4. Copy `.env.example` to `.env` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from **Project Settings → API**. Add the same variables in Vercel for deployment.
 5. Open the app → log in with the email and password you created. The session persists on that device; use **Log out** in the header to return to the login screen. There is no sign-up in the app.
 
+Optional: set `VITE_BABY_PHOTO_URL` to a publicly reachable image URL (ending in `.jpg`, `.png`, `.webp`, etc.) to show a baby profile picture beside the app heading in both the header and login screen. Leave it empty to keep the milk-bottle icon.
+
 The anon key is safe in the browser because row-level security restricts every row to its owner (`auth.uid() = user_id`), and signups are disabled. Notes: IndexedDB data on each device is merged into the shared table on first sync, and deletions propagate via tombstones. If you signed in earlier with a magic link, that user has no password — set one via the dashboard or delete and recreate the user with email + password; local records re-upload on the next sign-in.
 
 ## Deploying to Vercel

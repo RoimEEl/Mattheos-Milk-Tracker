@@ -1,6 +1,6 @@
-import { Milk } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { signInWithPassword } from '../../lib/syncEngine'
+import { BabyAvatar } from './BabyAvatar'
 
 /** Full-page login gate shown when Supabase is configured and nobody is signed in. */
 export function LoginScreen() {
@@ -39,9 +39,7 @@ export function LoginScreen() {
         className="w-full max-w-sm space-y-4 rounded-2xl border border-sage/25 bg-card p-6 shadow-sm"
       >
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft-sage text-forest">
-            <Milk className="h-6 w-6" aria-hidden="true" />
-          </span>
+          <BabyAvatar />
           <div>
             <h1 className="text-xl font-bold">Mattheo's Milk Tracker</h1>
             <p className="text-sm text-muted">Log in to continue</p>
