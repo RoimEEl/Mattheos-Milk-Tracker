@@ -38,7 +38,7 @@ export function LoginScreen() {
         noValidate
         className="w-full max-w-sm space-y-4 rounded-2xl border border-sage/25 bg-card p-6 shadow-sm"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <BabyAvatar />
           <div>
             <h1 className="text-xl font-bold">Mattheo's Milk Tracker</h1>
