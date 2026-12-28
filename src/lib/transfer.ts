@@ -4,6 +4,7 @@ import { parseFeedingRecord } from './validation'
 
 const CSV_COLUMNS = [
   'id',
+  'type',
   'status',
   'preparedAmount',
   'consumedAmount',
@@ -42,8 +43,9 @@ export function exportCSV(records: FeedingRecord[]): string {
   for (const r of records) {
     const cells: Record<(typeof CSV_COLUMNS)[number], string> = {
       id: r.id,
+      type: r.type,
       status: r.status,
-      preparedAmount: String(r.preparedAmount),
+      preparedAmount: r.preparedAmount === null ? '' : String(r.preparedAmount),
       consumedAmount: r.consumedAmount === null ? '' : String(r.consumedAmount),
       preparedAt: r.preparedAt,
       consumedAt: r.consumedAt ?? '',
@@ -138,7 +140,8 @@ export function parseImportCSV(text: string): ImportResult {
   const rows = parseCSVRows(text.replace(/^\uFEFF/, ''))
   if (rows.length === 0) return { records: [], errors: ['File is empty.'] }
   const header = rows[0]
-  const missing = CSV_COLUMNS.filter((c) => !header.includes(c))
+  // `type` is optional so exports made before breastmilk support still import as formula.
+  const missing = CSV_COLUMNS.filter((c) => c !== 'type' && !header.includes(c))
   if (missing.length > 0) {
     return { records: [], errors: [`Missing columns: ${missing.join(', ')}.`] }
   }
@@ -150,12 +153,12 @@ export function parseImportCSV(text: string): ImportResult {
       errors.push(`Row ${i + 2}: wrong number of columns.`)
       return
     }
-    const cell = (name: string) => row[index[name]] ?? ''
-    const prepared = numberOrNull(cell('preparedAmount'))
+    const cell = (name: string) => (name in index ? (row[index[name]] ?? '') : '')
     rawList.push({
       id: cell('id'),
+      type: cell('type') === '' ? 'formula' : cell('type'),
       status: cell('status'),
-      preparedAmount: prepared ?? Number.NaN,
+      preparedAmount: numberOrNull(cell('preparedAmount')),
       consumedAmount: numberOrNull(cell('consumedAmount')),
       preparedAt: cell('preparedAt'),
       consumedAt: stringOrNull(cell('consumedAt')),

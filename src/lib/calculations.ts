@@ -1,4 +1,4 @@
-import type { FeedingRecord } from '../types/feeding'
+import type { FeedingRecord, FeedingType } from '../types/feeding'
 
 /** Fixed app timezone: Asia/Manila is UTC+8 year-round (no DST). */
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000
@@ -115,7 +115,7 @@ export function isConsumedInPeriod(
   return key >= period.start && key <= period.end
 }
 
-/** Completed records within the period, excluding active records. */
+/** Completed records within the period, excluding active and pending records. */
 export function getRecordsInPeriod(
   records: FeedingRecord[],
   period: ResolvedPeriod,
@@ -125,17 +125,36 @@ export function getRecordsInPeriod(
 
 export interface PeriodStats {
   total: number
+  formulaTotal: number
+  breastmilkTotal: number
   days: number
   dailyAverage: number
   weeklyAverage: number
   sessionCount: number
+  formulaSessions: number
+  breastmilkSessions: number
   averagePerFeeding: number
   latestFeeding: FeedingRecord | null
   todayTotal: number
+  todayFormulaTotal: number
+  todayBreastmilkTotal: number
   todayCount: number
+  todayFormulaCount: number
+  todayBreastmilkCount: number
 }
 
-/** Compute all statistics cards for a period. Today cards ignore the period. */
+function sumByType(records: FeedingRecord[]): { formula: number; breastmilk: number } {
+  let formula = 0
+  let breastmilk = 0
+  for (const r of records) {
+    const oz = r.consumedAmount ?? 0
+    if (r.type === 'breastmilk') breastmilk += oz
+    else formula += oz
+  }
+  return { formula, breastmilk }
+}
+
+/** Compute all statistics cards for a period (combined types). Today cards ignore the period. */
 export function calculateStats(
   records: FeedingRecord[],
   selection: PeriodSelection,
@@ -146,40 +165,76 @@ export function calculateStats(
   const inPeriod = period ? completed.filter((r) => isConsumedInPeriod(r, period)) : []
   const days = period?.days ?? 0
 
-  const total = inPeriod.reduce((sum, r) => sum + (r.consumedAmount ?? 0), 0)
-  const sessionCount = inPeriod.length
+  const split = sumByType(inPeriod)
+  const total = split.formula + split.breastmilk
+  const formulaSessions = inPeriod.filter((r) => r.type === 'formula').length
+  const breastmilkSessions = inPeriod.length - formulaSessions
+
   const today = todayDateKey(now)
   const todays = completed.filter((r) => manilaDateKey(r.consumedAt) === today)
+  const todaySplit = sumByType(todays)
+  const todayFormulaCount = todays.filter((r) => r.type === 'formula').length
+
   const latestFeeding =
     inPeriod.length > 0
-      ? inPeriod.reduce((a, b) => (b.consumedAt > a.consumedAt ? b : a))
+      ? inPeriod.reduce((a, b) => (Date.parse(b.consumedAt) > Date.parse(a.consumedAt) ? b : a))
       : null
 
   return {
     total,
+    formulaTotal: split.formula,
+    breastmilkTotal: split.breastmilk,
     days,
     dailyAverage: days > 0 ? total / days : 0,
     weeklyAverage: days > 0 ? total / (days / 7) : 0,
-    sessionCount,
-    averagePerFeeding: sessionCount > 0 ? total / sessionCount : 0,
+    sessionCount: inPeriod.length,
+    formulaSessions,
+    breastmilkSessions,
+    averagePerFeeding: inPeriod.length > 0 ? total / inPeriod.length : 0,
     latestFeeding,
-    todayTotal: todays.reduce((sum, r) => sum + (r.consumedAmount ?? 0), 0),
+    todayTotal: todaySplit.formula + todaySplit.breastmilk,
+    todayFormulaTotal: todaySplit.formula,
+    todayBreastmilkTotal: todaySplit.breastmilk,
     todayCount: todays.length,
+    todayFormulaCount,
+    todayBreastmilkCount: todays.length - todayFormulaCount,
   }
 }
 
-export interface DailyPoint {
-  date: string
-  oz: number
+export interface SeriesAmounts {
+  formula: number
+  breastmilk: number
 }
 
-/** Map of Manila date key to consumed oz for completed records. */
-function dailyTotals(records: FeedingRecord[]): Map<string, number> {
-  const totals = new Map<string, number>()
+export interface DailyPoint extends SeriesAmounts {
+  date: string
+}
+
+export interface WeeklyPoint extends SeriesAmounts {
+  weekStart: string
+}
+
+export interface DistributionPoint extends SeriesAmounts {
+  label: string
+}
+
+export interface DurationPoint {
+  id: string
+  type: FeedingType
+  consumedAt: string
+  minutes: number
+}
+
+/** Map of Manila date key to consumed oz split by feeding type. */
+function dailyTotals(records: FeedingRecord[]): Map<string, SeriesAmounts> {
+  const totals = new Map<string, SeriesAmounts>()
   for (const r of records) {
     if (!isCompleted(r)) continue
     const key = manilaDateKey(r.consumedAt)
-    totals.set(key, (totals.get(key) ?? 0) + (r.consumedAmount ?? 0))
+    const entry = totals.get(key) ?? { formula: 0, breastmilk: 0 }
+    if (r.type === 'breastmilk') entry.breastmilk += r.consumedAmount ?? 0
+    else entry.formula += r.consumedAmount ?? 0
+    totals.set(key, entry)
   }
   return totals
 }
@@ -190,31 +245,26 @@ export function buildDailySeries(records: FeedingRecord[], period: ResolvedPerio
   const points: DailyPoint[] = []
   for (let i = 0; i < period.days; i++) {
     const date = addDaysToKey(period.start, i)
-    points.push({ date, oz: totals.get(date) ?? 0 })
+    const entry = totals.get(date) ?? { formula: 0, breastmilk: 0 }
+    points.push({ date, formula: entry.formula, breastmilk: entry.breastmilk })
   }
   return points
-}
-
-export interface WeeklyPoint {
-  weekStart: string
-  oz: number
 }
 
 /** Weekly consumption grouped by Monday-start weeks for the period. */
 export function buildWeeklySeries(records: FeedingRecord[], period: ResolvedPeriod): WeeklyPoint[] {
   const totals = dailyTotals(records)
-  const byWeek = new Map<string, number>()
+  const byWeek = new Map<string, SeriesAmounts>()
   for (let i = 0; i < period.days; i++) {
     const date = addDaysToKey(period.start, i)
     const wk = weekStartKey(date)
-    byWeek.set(wk, (byWeek.get(wk) ?? 0) + (totals.get(date) ?? 0))
+    const entry = byWeek.get(wk) ?? { formula: 0, breastmilk: 0 }
+    const day = totals.get(date) ?? { formula: 0, breastmilk: 0 }
+    entry.formula += day.formula
+    entry.breastmilk += day.breastmilk
+    byWeek.set(wk, entry)
   }
-  return [...byWeek.entries()].map(([weekStart, oz]) => ({ weekStart, oz }))
-}
-
-export interface DistributionPoint {
-  label: string
-  oz: number
+  return [...byWeek.entries()].map(([weekStart, amounts]) => ({ weekStart, ...amounts }))
 }
 
 /** Consumption by 3-hour blocks of the Manila day (8 buckets covering 00–24). */
@@ -224,20 +274,16 @@ export function buildDistributionSeries(
 ): DistributionPoint[] {
   const buckets = Array.from({ length: 8 }, (_, i) => ({
     label: `${pad(i * 3)}–${pad(i * 3 + 3)}`,
-    oz: 0,
+    formula: 0,
+    breastmilk: 0,
   }))
   for (const r of getRecordsInPeriod(records, period)) {
     if (!isCompleted(r)) continue
     const index = Math.floor(manilaHour(r.consumedAt) / 3)
-    buckets[index].oz += r.consumedAmount ?? 0
+    if (r.type === 'breastmilk') buckets[index].breastmilk += r.consumedAmount ?? 0
+    else buckets[index].formula += r.consumedAmount ?? 0
   }
   return buckets
-}
-
-export interface DurationPoint {
-  id: string
-  consumedAt: string
-  minutes: number
 }
 
 /** Completed session durations in minutes, oldest first. */
@@ -247,20 +293,22 @@ export function buildDurationSeries(
 ): DurationPoint[] {
   return getRecordsInPeriod(records, period)
     .filter(isCompleted)
-    .sort((a, b) => a.consumedAt.localeCompare(b.consumedAt))
+    .sort((a, b) => Date.parse(a.consumedAt) - Date.parse(b.consumedAt))
     .map((r) => ({
       id: r.id,
+      type: r.type,
       consumedAt: r.consumedAt,
       minutes: (Date.parse(r.consumedAt) - Date.parse(r.preparedAt)) / 60000,
     }))
 }
 
-/** Remaining milk in ounces for a record. */
-export function remainingOz(record: FeedingRecord): number {
+/** Remaining milk in ounces for a formula record; null for breastmilk. */
+export function remainingOz(record: FeedingRecord): number | null {
+  if (record.preparedAmount === null) return null
   return record.preparedAmount - (record.consumedAmount ?? 0)
 }
 
-/** Elapsed duration in minutes; completed uses consumedAt, active uses now. */
+/** Elapsed duration in minutes; completed/pending uses consumedAt, active uses now. */
 export function durationMinutes(record: FeedingRecord, now: Date = new Date()): number {
   const end = record.consumedAt ? Date.parse(record.consumedAt) : now.getTime()
   return Math.max(0, (end - Date.parse(record.preparedAt)) / 60000)

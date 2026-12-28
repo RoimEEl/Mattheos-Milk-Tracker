@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -28,6 +29,14 @@ interface AnalyticsProps {
   period: PeriodSelection
 }
 
+const FORMULA_COLORS = {
+  daily: '#91BFAF',
+  weekly: '#A9C9E8',
+  distribution: '#E9DDF2',
+  duration: '#F5D9C8',
+}
+const BREASTMILK_COLOR = '#E8B4C0'
+
 const AXIS_TICK = { fill: '#82918B', fontSize: 12 }
 const GRID_STROKE = '#E3EAE6'
 const TOOLTIP_STYLE = {
@@ -36,6 +45,7 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
   color: '#354A45',
 }
+const LEGEND_STYLE = { fontSize: 12, color: '#354A45' }
 
 interface ChartCardProps {
   title: string
@@ -58,6 +68,8 @@ function ChartCard({ title, empty, children }: ChartCardProps) {
   )
 }
 
+const ozTooltip = (value: unknown, name: unknown) => [`${value} oz`, String(name)]
+
 /** Interactive charts for the selected period using real data only. */
 export function Analytics({ period }: AnalyticsProps) {
   const records = useRecords()
@@ -70,16 +82,23 @@ export function Analytics({ period }: AnalyticsProps) {
       hasSessions: getRecordsInPeriod(records, resolved).length > 0,
       daily: buildDailySeries(records, resolved).map((p) => ({
         label: formatShortDate(p.date),
-        oz: p.oz,
+        Formula: p.formula,
+        Breastmilk: p.breastmilk,
       })),
       weekly: buildWeeklySeries(records, resolved).map((p) => ({
         label: formatShortDate(p.weekStart),
-        oz: p.oz,
+        Formula: p.formula,
+        Breastmilk: p.breastmilk,
       })),
-      distribution: buildDistributionSeries(records, resolved),
+      distribution: buildDistributionSeries(records, resolved).map((p) => ({
+        label: p.label,
+        Formula: p.formula,
+        Breastmilk: p.breastmilk,
+      })),
       duration: buildDurationSeries(records, resolved).map((p) => ({
         label: formatShortDateTime(p.consumedAt),
-        minutes: Number(p.minutes.toFixed(1)),
+        Formula: p.type === 'formula' ? Number(p.minutes.toFixed(1)) : null,
+        Breastmilk: p.type === 'breastmilk' ? Number(p.minutes.toFixed(1)) : null,
       })),
     }
   }, [records, period, now])
@@ -96,14 +115,20 @@ export function Analytics({ period }: AnalyticsProps) {
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
                 <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={8} interval="preserveStartEnd" />
                 <YAxis tick={AXIS_TICK} width={36} allowDecimals />
-                <Tooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  formatter={(value) => [`${value} oz`, 'Consumed']}
+                <Tooltip contentStyle={TOOLTIP_STYLE} formatter={ozTooltip} />
+                <Legend wrapperStyle={LEGEND_STYLE} />
+                <Line
+                  type="monotone"
+                  dataKey="Formula"
+                  stroke={FORMULA_COLORS.daily}
+                  strokeWidth={3}
+                  dot={{ r: 3, fill: '#354A45', strokeWidth: 0 }}
+                  activeDot={{ r: 5 }}
                 />
                 <Line
                   type="monotone"
-                  dataKey="oz"
-                  stroke="#91BFAF"
+                  dataKey="Breastmilk"
+                  stroke={BREASTMILK_COLOR}
                   strokeWidth={3}
                   dot={{ r: 3, fill: '#354A45', strokeWidth: 0 }}
                   activeDot={{ r: 5 }}
@@ -120,11 +145,10 @@ export function Analytics({ period }: AnalyticsProps) {
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
                 <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={8} />
                 <YAxis tick={AXIS_TICK} width={36} />
-                <Tooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  formatter={(value) => [`${value} oz`, 'Consumed']}
-                />
-                <Bar dataKey="oz" fill="#A9C9E8" radius={[6, 6, 0, 0]} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} formatter={ozTooltip} />
+                <Legend wrapperStyle={LEGEND_STYLE} />
+                <Bar dataKey="Formula" fill={FORMULA_COLORS.weekly} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Breastmilk" fill={BREASTMILK_COLOR} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -137,11 +161,10 @@ export function Analytics({ period }: AnalyticsProps) {
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
                 <XAxis dataKey="label" tick={AXIS_TICK} tickMargin={8} />
                 <YAxis tick={AXIS_TICK} width={36} />
-                <Tooltip
-                  contentStyle={TOOLTIP_STYLE}
-                  formatter={(value) => [`${value} oz`, 'Consumed']}
-                />
-                <Bar dataKey="oz" fill="#E9DDF2" radius={[6, 6, 0, 0]} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} formatter={ozTooltip} />
+                <Legend wrapperStyle={LEGEND_STYLE} />
+                <Bar dataKey="Formula" fill={FORMULA_COLORS.distribution} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Breastmilk" fill={BREASTMILK_COLOR} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -156,13 +179,24 @@ export function Analytics({ period }: AnalyticsProps) {
                 <YAxis tick={AXIS_TICK} width={36} />
                 <Tooltip
                   contentStyle={TOOLTIP_STYLE}
-                  formatter={(value) => [`${value} min`, 'Duration']}
+                  formatter={(value, name) => [`${value} min`, String(name)]}
+                />
+                <Legend wrapperStyle={LEGEND_STYLE} />
+                <Line
+                  type="monotone"
+                  dataKey="Formula"
+                  stroke={FORMULA_COLORS.duration}
+                  strokeWidth={3}
+                  connectNulls
+                  dot={{ r: 3, fill: '#354A45', strokeWidth: 0 }}
+                  activeDot={{ r: 5 }}
                 />
                 <Line
                   type="monotone"
-                  dataKey="minutes"
-                  stroke="#F5D9C8"
+                  dataKey="Breastmilk"
+                  stroke={BREASTMILK_COLOR}
                   strokeWidth={3}
+                  connectNulls
                   dot={{ r: 3, fill: '#354A45', strokeWidth: 0 }}
                   activeDot={{ r: 5 }}
                 />

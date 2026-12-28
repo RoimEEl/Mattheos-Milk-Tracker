@@ -10,6 +10,7 @@ const NOW = new Date('2026-12-28T04:00:00.000Z') // Dec 28, 12:00 Manila
 const records: FeedingRecord[] = [
   {
     id: 'r1',
+    type: 'formula',
     preparedAmount: 5,
     consumedAmount: 5,
     preparedAt: '2026-12-27T16:10:00.000Z',
@@ -19,6 +20,7 @@ const records: FeedingRecord[] = [
   },
   {
     id: 'r2',
+    type: 'formula',
     preparedAmount: 4,
     consumedAmount: 3,
     preparedAt: '2026-12-26T01:00:00.000Z',
@@ -28,6 +30,7 @@ const records: FeedingRecord[] = [
   },
   {
     id: 'a1',
+    type: 'formula',
     preparedAmount: 2,
     consumedAmount: null,
     preparedAt: '2026-12-28T03:00:00.000Z',
@@ -68,13 +71,40 @@ describe('Statistics', () => {
 
   it('follows the period filter while today cards stay fixed', async () => {
     render(<Statistics period={{ preset: 'custom', start: '2026-12-26', end: '2026-12-26' }} />)
-    await waitFor(() => expect(screen.getByText('1 day(s) in period')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText('3 oz/day formula · 0 oz/day breastmilk')).toBeInTheDocument(),
+    )
     expect(cardValue("Today's total")).toBe('5 oz')
     expect(cardValue("Today's completed sessions")).toBe('1')
     expect(cardValue('Daily average')).toBe('3 oz/day')
     expect(cardValue('Weekly average')).toBe('21 oz/week') // 3 / (1/7)
     expect(cardValue('Average per feeding')).toBe('3 oz')
     expect(cardValue('Latest feeding')).toBe('10:00 AM · 3 oz')
+    expect(screen.getByText('5 oz formula · 0 oz breastmilk')).toBeInTheDocument() // today split
+    expect(screen.getByText('1 formula · 0 breastmilk')).toBeInTheDocument() // today sessions split
+  })
+
+  it('combines breastmilk with formula and shows split hints', async () => {
+    await db.records.put({
+      id: 'bm1',
+      type: 'breastmilk',
+      preparedAmount: null,
+      consumedAmount: 3,
+      preparedAt: '2026-12-27T16:45:00.000Z',
+      consumedAt: '2026-12-27T17:00:00.000Z', // Dec 28 01:00 Manila, later than r1
+      status: 'completed',
+      createdAt: '2026-12-27T16:45:00.000Z',
+    })
+    await refreshRecords()
+    render(<Statistics period={{ preset: '7d' }} />)
+    await waitFor(() => expect(cardValue("Today's total")).toBe('8 oz'))
+    expect(cardValue('Daily average')).toBe('1.57 oz/day') // 11 / 7
+    expect(cardValue('Weekly average')).toBe('11 oz/week')
+    expect(cardValue('Average per feeding')).toBe('3.67 oz') // 11 / 3
+    expect(cardValue('Latest feeding')).toBe('1:00 AM · 3 oz')
+    expect(screen.getByText('Breastmilk · Dec 28, 2026, 1:00 AM')).toBeInTheDocument()
+    expect(screen.getByText('5 oz formula · 3 oz breastmilk')).toBeInTheDocument()
+    expect(screen.getByText('1 formula · 1 breastmilk')).toBeInTheDocument()
   })
 
   it('shows empty states with no data', async () => {

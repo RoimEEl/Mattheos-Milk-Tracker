@@ -1,7 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
-import { addPreparedRecord, refreshRecords } from '../../lib/recordStore'
+import {
+  addPreparedRecord,
+  beginBreastmilk,
+  endBreastmilk,
+  refreshRecords,
+} from '../../lib/recordStore'
 import { getAllRecords } from '../../lib/records'
 import { PreparationForm } from './PreparationForm'
 
@@ -98,6 +103,7 @@ describe('PreparationForm and active timers', () => {
     vi.setSystemTime(new Date('2026-12-29T06:00:00.000Z'))
     await db.records.put({
       id: 'long',
+      type: 'formula',
       preparedAmount: 4,
       consumedAmount: null,
       preparedAt: '2026-12-28T00:00:00.000Z', // 30 hours earlier, crosses midnight
@@ -130,6 +136,7 @@ describe('PreparationForm and active timers', () => {
     vi.setSystemTime(new Date('2026-12-28T04:00:00.000Z'))
     await db.records.put({
       id: 'future',
+      type: 'formula',
       preparedAmount: 4,
       consumedAmount: null,
       preparedAt: '2026-12-28T05:00:00.000Z',
@@ -145,6 +152,62 @@ describe('PreparationForm and active timers', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid completion time')
     expect((await getAllRecords())[0].status).toBe('active')
+  })
+
+  it('begins breastmilk, ends it with captured time, then saves manual oz', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T01:00:00.000Z'))
+    render(<PreparationForm />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Begin breastmilk/ }))
+    expect(await screen.findByText('Breastmilk session')).toBeInTheDocument()
+    expect(screen.getByLabelText('Elapsed time')).toHaveTextContent('00:00:00')
+    expect(screen.getByRole('button', { name: 'End' })).toBeInTheDocument()
+
+    vi.setSystemTime(new Date('2026-12-28T01:20:00.000Z'))
+    fireEvent.click(screen.getByRole('button', { name: 'End' }))
+    expect(await screen.findByText('Breastmilk session ended')).toBeInTheDocument()
+    expect(screen.getByText('00:20:00')).toBeInTheDocument()
+
+    const input = screen.getByLabelText('Breastmilk consumed amount (oz)')
+    fireEvent.change(input, { target: { value: '-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('0 oz or greater')
+
+    fireEvent.change(input, { target: { value: '3.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(async () => {
+      const records = await getAllRecords()
+      expect(records).toHaveLength(1)
+      expect(records[0]).toMatchObject({
+        type: 'breastmilk',
+        preparedAmount: null,
+        status: 'completed',
+        consumedAmount: 3.5,
+        preparedAt: '2026-12-28T01:00:00.000Z',
+        consumedAt: '2026-12-28T01:20:00.000Z',
+      })
+      expect(screen.queryByText('Breastmilk session ended')).not.toBeInTheDocument()
+    })
+  })
+
+  it('keeps an ended breastmilk session pending across refresh', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T01:00:00.000Z'))
+    await act(async () => {
+      await beginBreastmilk()
+    })
+    const id = (await getAllRecords())[0].id
+    await act(async () => {
+      await endBreastmilk(id, new Date('2026-12-28T01:05:00.000Z'))
+    })
+    await act(async () => {
+      await refreshRecords()
+    })
+    render(<PreparationForm />)
+    expect(screen.getByText('Breastmilk session ended')).toBeInTheDocument()
+    expect(screen.getByLabelText('Breastmilk consumed amount (oz)')).toBeInTheDocument()
+    expect(screen.getByText('00:05:00')).toBeInTheDocument()
   })
 
   it('CONSUMED captures the click time and completes the record', async () => {

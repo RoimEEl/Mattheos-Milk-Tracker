@@ -26,6 +26,7 @@ function record(partial: Partial<FeedingRecord> & { id: string }): FeedingRecord
     status: 'completed',
     createdAt: preparedAt,
     ...partial,
+    type: partial.type ?? 'formula',
   }
 }
 
@@ -106,9 +107,9 @@ describe('calculateStats', () => {
     const period = resolvePeriod({ preset: 'custom', start: '2026-12-26', end: '2026-12-28' }, records, NOW)!
     const daily = buildDailySeries(records, period)
     expect(daily).toEqual([
-      { date: '2026-12-26', oz: 4 },
-      { date: '2026-12-27', oz: 3 },
-      { date: '2026-12-28', oz: 5 },
+      { date: '2026-12-26', formula: 4, breastmilk: 0 },
+      { date: '2026-12-27', formula: 3, breastmilk: 0 },
+      { date: '2026-12-28', formula: 5, breastmilk: 0 },
     ])
   })
 
@@ -159,25 +160,99 @@ describe('chart series', () => {
   it('groups weekly totals by Monday-start weeks', () => {
     const weekly = buildWeeklySeries(records, period)
     expect(weekly).toEqual([
-      { weekStart: '2026-12-21', oz: 3 },
-      { weekStart: '2026-12-28', oz: 6 },
+      { weekStart: '2026-12-21', formula: 3, breastmilk: 0 },
+      { weekStart: '2026-12-28', formula: 6, breastmilk: 0 },
     ])
   })
 
   it('buckets feeding distribution into 3-hour blocks', () => {
     const dist = buildDistributionSeries(records, period)
     expect(dist).toHaveLength(8)
-    expect(dist[2]).toMatchObject({ oz: 7 }) // 06:00–09:00 holds 08:00 and 08:30
-    expect(dist[3]).toMatchObject({ oz: 2 }) // 09:00–12:00 holds 09:30
+    expect(dist[2]).toMatchObject({ formula: 7, breastmilk: 0 }) // 06:00–09:00 holds 08:00 and 08:30
+    expect(dist[3]).toMatchObject({ formula: 2, breastmilk: 0 }) // 09:00–12:00 holds 09:30
   })
 
   it('builds duration trend in minutes ordered by consumption time', () => {
     const trend = buildDurationSeries(records, period)
     expect(trend).toEqual([
-      { id: 'r3', consumedAt: '2026-12-27T00:30:00.000Z', minutes: 90 },
-      { id: 'r1', consumedAt: '2026-12-28T00:00:00.000Z', minutes: 20 },
-      { id: 'r2', consumedAt: '2026-12-28T01:30:00.000Z', minutes: 30 },
+      { id: 'r3', type: 'formula', consumedAt: '2026-12-27T00:30:00.000Z', minutes: 90 },
+      { id: 'r1', type: 'formula', consumedAt: '2026-12-28T00:00:00.000Z', minutes: 20 },
+      { id: 'r2', type: 'formula', consumedAt: '2026-12-28T01:30:00.000Z', minutes: 30 },
     ])
+  })
+
+  it('splits daily, weekly and duration series by feeding type', () => {
+    const mixed = [
+      record({ id: 'f1', preparedAt: '2026-12-27T16:00:00.000Z', consumedAt: '2026-12-27T16:30:00.000Z', consumedAmount: 4 }),
+      record({
+        id: 'b1',
+        type: 'breastmilk',
+        preparedAmount: null,
+        preparedAt: '2026-12-27T17:00:00.000Z',
+        consumedAt: '2026-12-27T17:20:00.000Z',
+        consumedAmount: 3,
+      }),
+    ]
+    const resolved = resolvePeriod({ preset: 'custom', start: '2026-12-28', end: '2026-12-28' }, mixed, NOW)!
+    expect(buildDailySeries(mixed, resolved)).toEqual([
+      { date: '2026-12-28', formula: 4, breastmilk: 3 },
+    ])
+    expect(buildWeeklySeries(mixed, resolved)).toEqual([
+      { weekStart: '2026-12-28', formula: 4, breastmilk: 3 },
+    ])
+    expect(buildDistributionSeries(mixed, resolved)[0]).toMatchObject({ label: '00–03', formula: 4, breastmilk: 3 })
+    expect(buildDurationSeries(mixed, resolved)).toEqual([
+      { id: 'f1', type: 'formula', consumedAt: '2026-12-27T16:30:00.000Z', minutes: 30 },
+      { id: 'b1', type: 'breastmilk', consumedAt: '2026-12-27T17:20:00.000Z', minutes: 20 },
+    ])
+  })
+})
+
+describe('breastmilk stats', () => {
+  const mixed = [
+    record({ id: 'f1', preparedAt: '2026-12-27T16:00:00.000Z', consumedAt: '2026-12-27T16:30:00.000Z', consumedAmount: 4 }),
+    record({
+      id: 'b1',
+      type: 'breastmilk',
+      preparedAmount: null,
+      preparedAt: '2026-12-27T17:00:00.000Z',
+      consumedAt: '2026-12-27T17:20:00.000Z',
+      consumedAmount: 3,
+    }),
+    // Pending breastmilk is excluded from stats
+    record({
+      id: 'b2',
+      type: 'breastmilk',
+      preparedAmount: null,
+      preparedAt: '2026-12-28T01:00:00.000Z',
+      consumedAt: '2026-12-28T01:15:00.000Z',
+      consumedAmount: null,
+      status: 'pending',
+    }),
+  ]
+
+  it('combines both types and reports splits', () => {
+    const stats = calculateStats(mixed, { preset: '7d' }, NOW)
+    expect(stats.total).toBe(7)
+    expect(stats.formulaTotal).toBe(4)
+    expect(stats.breastmilkTotal).toBe(3)
+    expect(stats.sessionCount).toBe(2)
+    expect(stats.formulaSessions).toBe(1)
+    expect(stats.breastmilkSessions).toBe(1)
+    expect(stats.averagePerFeeding).toBe(3.5)
+    expect(stats.todayTotal).toBe(7)
+    expect(stats.todayFormulaTotal).toBe(4)
+    expect(stats.todayBreastmilkTotal).toBe(3)
+    expect(stats.todayCount).toBe(2)
+    expect(stats.todayFormulaCount).toBe(1)
+    expect(stats.todayBreastmilkCount).toBe(1)
+    expect(stats.latestFeeding?.id).toBe('b1')
+    expect(stats.latestFeeding?.type).toBe('breastmilk')
+  })
+
+  it('returns null remaining for breastmilk and a number for formula', () => {
+    expect(remainingOz(mixed[0])).toBe(0)
+    expect(remainingOz(mixed[1])).toBeNull()
   })
 })
 

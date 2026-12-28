@@ -11,6 +11,7 @@ const NOW = new Date('2026-12-28T04:00:00.000Z') // Dec 28, 12:00 Manila
 const records: FeedingRecord[] = [
   {
     id: 'r1',
+    type: 'formula',
     preparedAmount: 5,
     consumedAmount: 4,
     preparedAt: '2026-12-27T16:00:00.000Z',
@@ -20,6 +21,7 @@ const records: FeedingRecord[] = [
   },
   {
     id: 'r2',
+    type: 'formula',
     preparedAmount: 4,
     consumedAmount: 3,
     preparedAt: '2026-12-26T01:00:00.000Z',
@@ -29,6 +31,7 @@ const records: FeedingRecord[] = [
   },
   {
     id: 'a1',
+    type: 'formula',
     preparedAmount: 2,
     consumedAmount: null,
     preparedAt: '2026-12-28T03:00:00.000Z',
@@ -100,6 +103,38 @@ describe('History', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('between 0 and the prepared')
     expect((await getAllRecords()).find((r) => r.id === 'r1')?.consumedAmount).toBe(4)
+  })
+
+  it('shows breastmilk records with badge and edits consumed oz only', async () => {
+    await db.records.put({
+      id: 'bm1',
+      type: 'breastmilk',
+      preparedAmount: null,
+      consumedAmount: 2.5,
+      preparedAt: '2026-12-27T17:00:00.000Z', // Dec 28 01:00 Manila
+      consumedAt: '2026-12-27T17:20:00.000Z', // Dec 28 01:20 Manila
+      status: 'completed',
+      createdAt: '2026-12-27T17:00:00.000Z',
+    })
+    await refreshRecords()
+    render(<History period={{ preset: '7d' }} />)
+
+    const badge = await screen.findByText('Breastmilk')
+    const article = badge.closest('article')!
+    expect(within(article).getByText(/Started Dec 28, 2026, 1:00 AM/)).toBeInTheDocument()
+    expect(within(article).getByText(/Ended Dec 28, 2026, 1:20 AM/)).toBeInTheDocument()
+    expect(within(article).getByText('00:20:00')).toBeInTheDocument()
+    expect(within(article).queryByText(/Prepared/)).not.toBeInTheDocument()
+    expect(within(article).queryByText(/Remaining/)).not.toBeInTheDocument()
+
+    fireEvent.click(within(article).getByLabelText('Edit feeding'))
+    expect(screen.queryByLabelText('Prepared amount (oz)')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Consumed amount (oz)'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(async () => {
+      expect((await getAllRecords()).find((r) => r.id === 'bm1')?.consumedAmount).toBe(3)
+    })
   })
 
   it('deletes only after confirmation', async () => {

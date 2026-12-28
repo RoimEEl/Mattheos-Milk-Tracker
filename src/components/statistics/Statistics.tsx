@@ -35,6 +35,16 @@ export function Statistics({ period }: StatisticsProps) {
   const hasCompleted = records.some((r) => r.status === 'completed')
   const latest = stats.latestFeeding
 
+  const days = stats.days
+  const formulaDaily = days > 0 ? stats.formulaTotal / days : 0
+  const breastmilkDaily = days > 0 ? stats.breastmilkTotal / days : 0
+  const formulaWeekly = days > 0 ? stats.formulaTotal / (days / 7) : 0
+  const breastmilkWeekly = days > 0 ? stats.breastmilkTotal / (days / 7) : 0
+  const formulaPerFeeding =
+    stats.formulaSessions > 0 ? stats.formulaTotal / stats.formulaSessions : 0
+  const breastmilkPerFeeding =
+    stats.breastmilkSessions > 0 ? stats.breastmilkTotal / stats.breastmilkSessions : 0
+
   return (
     <SectionCard title="Statistics">
       {!hasCompleted && <p className="mb-3 text-sm">No completed feedings yet.</p>}
@@ -42,17 +52,17 @@ export function Statistics({ period }: StatisticsProps) {
         <StatCard
           label="Today's total"
           value={`${formatOz(stats.todayTotal)} oz`}
-          hint="Always today, Asia/Manila"
+          hint={`${formatOz(stats.todayFormulaTotal)} oz formula · ${formatOz(stats.todayBreastmilkTotal)} oz breastmilk`}
         />
         <StatCard
           label="Daily average"
           value={`${formatOz(stats.dailyAverage)} oz/day`}
-          hint={`${stats.days} day(s) in period`}
+          hint={`${formatOz(formulaDaily)} oz/day formula · ${formatOz(breastmilkDaily)} oz/day breastmilk`}
         />
         <StatCard
           label="Weekly average"
           value={`${formatOz(stats.weeklyAverage)} oz/week`}
-          hint="Period days ÷ 7"
+          hint={`${formatOz(formulaWeekly)} oz/week formula · ${formatOz(breastmilkWeekly)} oz/week breastmilk`}
         />
         <StatCard
           label="Latest feeding"
@@ -61,17 +71,21 @@ export function Statistics({ period }: StatisticsProps) {
               ? `${formatManilaTime(latest.consumedAt!)} · ${formatOz(latest.consumedAmount ?? 0)} oz`
               : '—'
           }
-          hint={latest ? formatManilaDateTime(latest.consumedAt!) : 'No feedings in period'}
+          hint={
+            latest
+              ? `${latest.type === 'breastmilk' ? 'Breastmilk' : 'Formula'} · ${formatManilaDateTime(latest.consumedAt!)}`
+              : 'No feedings in period'
+          }
         />
         <StatCard
           label="Average per feeding"
           value={`${formatOz(stats.averagePerFeeding)} oz`}
-          hint={`${stats.sessionCount} completed session(s)`}
+          hint={`${formatOz(formulaPerFeeding)} oz formula · ${formatOz(breastmilkPerFeeding)} oz breastmilk`}
         />
         <StatCard
           label="Today's completed sessions"
           value={String(stats.todayCount)}
-          hint="Always today, Asia/Manila"
+          hint={`${stats.todayFormulaCount} formula · ${stats.todayBreastmilkCount} breastmilk`}
         />
       </div>
     </SectionCard>

@@ -9,6 +9,7 @@ import { DataControls } from './DataControls'
 
 const record: FeedingRecord = {
   id: 'c1',
+  type: 'formula',
   preparedAmount: 4,
   consumedAmount: 3.5,
   preparedAt: '2026-12-28T01:00:00.000Z',

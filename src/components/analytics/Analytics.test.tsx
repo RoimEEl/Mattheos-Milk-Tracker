@@ -10,6 +10,7 @@ const NOW = new Date('2026-12-28T04:00:00.000Z')
 const records: FeedingRecord[] = [
   {
     id: 'r1',
+    type: 'formula',
     preparedAmount: 5,
     consumedAmount: 4,
     preparedAt: '2026-12-27T16:00:00.000Z',

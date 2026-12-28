@@ -17,11 +17,22 @@ export function HistoryItem({ record }: HistoryItemProps) {
   const [consumed, setConsumed] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  const isBreastmilk = record.type === 'breastmilk'
   const duration = formatElapsed(Date.parse(record.consumedAt!) - Date.parse(record.preparedAt))
-  const remaining = record.preparedAmount - (record.consumedAmount ?? 0)
+  const remaining = record.preparedAmount === null ? null : record.preparedAmount - (record.consumedAmount ?? 0)
+
+  const typeBadge = (
+    <span
+      className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold text-forest ${
+        isBreastmilk ? 'bg-rose' : 'bg-sage'
+      }`}
+    >
+      {isBreastmilk ? 'Breastmilk' : 'Formula'}
+    </span>
+  )
 
   const startEdit = () => {
-    setPrepared(String(record.preparedAmount))
+    setPrepared(record.preparedAmount === null ? '' : String(record.preparedAmount))
     setConsumed(String(record.consumedAmount ?? 0))
     setError(null)
     setEditing(true)
@@ -29,24 +40,33 @@ export function HistoryItem({ record }: HistoryItemProps) {
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault()
-    const preparedValue = Number(prepared)
     const consumedValue = Number(consumed)
-    if (prepared.trim() === '' || !Number.isFinite(preparedValue) || preparedValue <= 0) {
-      setError('Prepared amount must be greater than 0 oz.')
-      return
-    }
     if (consumed.trim() === '' || !Number.isFinite(consumedValue)) {
       setError('Enter a consumed amount.')
       return
     }
-    if (consumedValue < 0 || consumedValue > preparedValue) {
-      setError('Consumed amount must be between 0 and the prepared amount.')
-      return
+
+    if (isBreastmilk) {
+      if (consumedValue < 0) {
+        setError('Consumed amount must be 0 oz or greater.')
+        return
+      }
+      await editRecordAmounts(record.id, { consumedAmount: consumedValue })
+    } else {
+      const preparedValue = Number(prepared)
+      if (prepared.trim() === '' || !Number.isFinite(preparedValue) || preparedValue <= 0) {
+        setError('Prepared amount must be greater than 0 oz.')
+        return
+      }
+      if (consumedValue < 0 || consumedValue > preparedValue) {
+        setError('Consumed amount must be between 0 and the prepared amount.')
+        return
+      }
+      await editRecordAmounts(record.id, {
+        preparedAmount: preparedValue,
+        consumedAmount: consumedValue,
+      })
     }
-    await editRecordAmounts(record.id, {
-      preparedAmount: preparedValue,
-      consumedAmount: consumedValue,
-    })
     setEditing(false)
     setError(null)
   }
@@ -59,19 +79,25 @@ export function HistoryItem({ record }: HistoryItemProps) {
         className="rounded-xl border border-sage/30 bg-ivory p-4"
         aria-label="Edit feeding"
       >
-        <p className="text-xs">Prepared: {formatManilaDateTime(record.preparedAt)}</p>
-        <p className="text-xs">Consumed: {formatManilaDateTime(record.consumedAt!)}</p>
+        <p className="text-xs">
+          {isBreastmilk ? 'Started' : 'Prepared'}: {formatManilaDateTime(record.preparedAt)}
+        </p>
+        <p className="text-xs">
+          {isBreastmilk ? 'Ended' : 'Consumed'}: {formatManilaDateTime(record.consumedAt!)}
+        </p>
         <div className="mt-3 flex flex-wrap gap-3">
-          <label className="text-xs font-medium text-forest">
-            Prepared amount (oz)
-            <input
-              type="number"
-              step="any"
-              value={prepared}
-              onChange={(e) => setPrepared(e.target.value)}
-              className="mt-1 block w-28 rounded-xl border border-sage/40 bg-card px-2 py-1.5 text-sm text-forest"
-            />
-          </label>
+          {!isBreastmilk && (
+            <label className="text-xs font-medium text-forest">
+              Prepared amount (oz)
+              <input
+                type="number"
+                step="any"
+                value={prepared}
+                onChange={(e) => setPrepared(e.target.value)}
+                className="mt-1 block w-28 rounded-xl border border-sage/40 bg-card px-2 py-1.5 text-sm text-forest"
+              />
+            </label>
+          )}
           <label className="text-xs font-medium text-forest">
             Consumed amount (oz)
             <input
@@ -111,20 +137,25 @@ export function HistoryItem({ record }: HistoryItemProps) {
     <article className="rounded-xl border border-sage/25 bg-ivory p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 text-sm">
+          <div className="flex items-center gap-2">{typeBadge}</div>
           <p className="text-xs text-muted">
-            Prepared {formatManilaDateTime(record.preparedAt)} · Consumed{' '}
-            {formatManilaDateTime(record.consumedAt!)}
+            {isBreastmilk ? 'Started' : 'Prepared'} {formatManilaDateTime(record.preparedAt)} ·{' '}
+            {isBreastmilk ? 'Ended' : 'Consumed'} {formatManilaDateTime(record.consumedAt!)}
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-forest">
-            <span>
-              Prepared <strong>{formatOz(record.preparedAmount)} oz</strong>
-            </span>
+            {!isBreastmilk && record.preparedAmount !== null && (
+              <span>
+                Prepared <strong>{formatOz(record.preparedAmount)} oz</strong>
+              </span>
+            )}
             <span>
               Consumed <strong>{formatOz(record.consumedAmount ?? 0)} oz</strong>
             </span>
-            <span>
-              Remaining <strong>{formatOz(remaining)} oz</strong>
-            </span>
+            {remaining !== null && (
+              <span>
+                Remaining <strong>{formatOz(remaining)} oz</strong>
+              </span>
+            )}
             <span>
               Duration <strong>{duration}</strong>
             </span>

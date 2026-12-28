@@ -14,6 +14,7 @@ import type { FeedingRecord } from '../types/feeding'
 const sample: FeedingRecord[] = [
   {
     id: 'c1',
+    type: 'formula',
     preparedAmount: 4,
     consumedAmount: 3.5,
     preparedAt: '2026-12-28T01:00:00.000Z',
@@ -24,6 +25,7 @@ const sample: FeedingRecord[] = [
   },
   {
     id: 'a1',
+    type: 'formula',
     preparedAmount: 2.25,
     consumedAmount: null,
     preparedAt: '2026-12-28T02:00:00.000Z',
@@ -85,6 +87,43 @@ describe('CSV export/import', () => {
   it('detects format from filename', () => {
     expect(parseImport(exportJSON(sample), 'backup.json').records).toEqual(sample)
     expect(parseImport(exportCSV(sample), 'backup.csv').records).toEqual(sample)
+  })
+
+  it('round-trips breastmilk records including pending and null prepared amounts', () => {
+    const bm: FeedingRecord[] = [
+      {
+        id: 'bm1',
+        type: 'breastmilk',
+        preparedAmount: null,
+        consumedAmount: null,
+        preparedAt: '2026-12-28T01:00:00.000Z',
+        consumedAt: '2026-12-28T01:15:00.000Z',
+        status: 'pending',
+        createdAt: '2026-12-28T01:00:00.000Z',
+      },
+      {
+        id: 'bm2',
+        type: 'breastmilk',
+        preparedAmount: null,
+        consumedAmount: 2.5,
+        preparedAt: '2026-12-28T02:00:00.000Z',
+        consumedAt: '2026-12-28T02:20:00.000Z',
+        status: 'completed',
+        createdAt: '2026-12-28T02:00:00.000Z',
+      },
+    ]
+    expect(parseImportJSON(exportJSON(bm)).records).toEqual(bm)
+    const csv = exportCSV(bm)
+    expect(csv.split('\r\n')[0]).toContain('type')
+    expect(parseImportCSV(csv).records).toEqual(bm)
+  })
+
+  it('imports legacy CSV exports without a type column as formula', () => {
+    const legacyHeader = 'id,status,preparedAmount,consumedAmount,preparedAt,consumedAt,createdAt,updatedAt'
+    const row = 'c1,completed,4,3.5,2026-12-28T01:00:00.000Z,2026-12-28T01:30:00.000Z,2026-12-28T01:00:00.000Z,'
+    const result = parseImportCSV(`${legacyHeader}\r\n${row}`)
+    expect(result.errors).toEqual([])
+    expect(result.records[0]).toMatchObject({ id: 'c1', type: 'formula', preparedAmount: 4 })
   })
 })
 

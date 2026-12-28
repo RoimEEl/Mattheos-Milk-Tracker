@@ -3,22 +3,24 @@
 A responsive, client-side **SPA** for parents to track prepared and consumed milk, with feeding timers, averages and charts. Theme: **Soft Pastel Nursery**. Priorities are simplicity, accuracy, readability and ease of use.
 
 ## Core features
-- **Preparation:** The only required input is the amount (oz). SUBMIT auto-generates a unique ID and preparation timestamp, creates an active record and starts its timer. Prepared amount must be greater than 0; fractional oz (e.g. 4.5) are allowed.
+- **Preparation (formula):** The only required input is the amount (oz). SUBMIT auto-generates a unique ID and preparation timestamp, creates an active formula record and starts its timer. Prepared amount must be greater than 0; fractional oz (e.g. 4.5) are allowed.
+- **Breastmilk:** A separate **Begin breastmilk** action starts an active breastmilk session with no prepared amount. **End** captures the end time immediately (before other processing), stops the timer, calculates duration and marks the session pending. The consumed ounces are then entered manually (0 or greater, fractional allowed); saving completes the record and updates stats and charts. Pending sessions survive refresh and are excluded from consumption stats. Breastmilk records have no prepared/remaining amounts and their consumed oz is editable later; timestamps are never editable.
 - **Timers:** Each active record (multiple allowed) has its own HH:MM:SS timer, updated every second, calculated from timestamps and accurate after refresh or closure.
 - **CONSUMED button:** Prominent on each active record. It immediately captures the time (before any other processing), stops the timer, calculates duration, completes the record, moves it to History and updates stats and charts.
   - Consumption time is never entered manually in normal use or generated at submission, and feedings never auto-complete.
 - **Actual consumption:** Defaults to the prepared amount, is adjustable and editable, and must be between 0 and the prepared amount (inclusive). Fractional oz are allowed. Only actual consumption counts in statistics.
 - **Dashboard:** Today's total, daily average, weekly average, latest feeding (time and amount), average per feeding and today's completed sessions, all auto-updating.
-- **Charts (Recharts, interactive, real data only):**
-  - Daily consumption (line; date vs. oz)
-  - Weekly consumption (bar; week vs. oz)
-  - Feeding distribution (bar; feeding time vs. oz)
-  - Feeding duration trend (date or session vs. minutes)
+- **Charts (Recharts, interactive, real data only, formula and breastmilk as separate series):**
+  - Daily consumption (two lines; date vs. oz)
+  - Weekly consumption (grouped bars; week vs. oz)
+  - Feeding distribution (grouped bars; feeding time vs. oz)
+  - Feeding duration trend (two lines; date or session vs. minutes)
 - **Filters:** Last 7, 30 or 90 days, all time, or custom range, applied to Statistics, Charts and History. Today's total and today's completed sessions cards always reflect the current day in Asia/Manila regardless of the filter; all other stats and charts use the selected period.
-- **History:** Completed records, newest first, grouped by consumption date with daily totals. Each shows preparation and consumption date/time, prepared, consumed and remaining oz, and duration. Only the prepared and consumed amounts are editable (timestamps are never editable); records can be deleted with confirmation. Recalculation follows edits and deletes.
+- **History:** Completed formula and breastmilk records, newest first, grouped by consumption date with daily totals. Type badge shown per record. Formula rows show preparation and consumption date/time, prepared, consumed and remaining oz, and duration; breastmilk rows show Started, Ended, consumed oz and duration. Only amounts are editable (formula: prepared and consumed; breastmilk: consumed only); timestamps are never editable. Records can be deleted with confirmation. Recalculation follows edits and deletes.
 - **Data:** Auto-save, restore active timers, preserve history, export to JSON or CSV, import previous exports and handle corrupted or missing data gracefully.
 
 ## Calculation rules
+- **Combined types:** totals, averages, session counts and latest feeding include formula and breastmilk; statistics cards show the formula/breastmilk split in their hints. Formula and breastmilk are tracked as separate series in charts. Chart duration/consumption uses each type's elapsed time (breastmilk start to end, formula prepared to consumed).
 - **Daily total:** actual oz per calendar day, grouped by consumption date
 - **Daily average:** total ÷ all calendar days in the period, including empty days (all time = earliest consumption date through today, inclusive)
 - **Weekly average:** total ÷ period length in weeks, where weeks = calendar days in the period ÷ 7 (e.g. Last 7 days = 1, Last 30 days ≈ 4.29, Last 90 days ≈ 12.86). No Monday boundaries are used.
@@ -30,7 +32,7 @@ A responsive, client-side **SPA** for parents to track prepared and consumed mil
 ## Tech and data
 - **Stack:** React, TypeScript, Vite, Tailwind CSS, Recharts, Lucide React, date-fns, Dexie.js (IndexedDB); dev-only: Vitest, React Testing Library. Configuration for Vercel only (no deployment performed by agents).
 - **Architecture:** No backend or authentication; UI, data and calculation logic are separated
-- **`FeedingRecord`:** `id`, `preparedAmount: number`, `consumedAmount: number | null`, `preparedAt: string`, `consumedAt: string | null`, `status: "active" | "completed"`, `createdAt: string`, `updatedAt?: string`
+- **`FeedingRecord`:** `id`, `type: "formula" | "breastmilk"` (missing type in old data/imports defaults to formula), `preparedAmount: number | null` (null for breastmilk), `consumedAmount: number | null`, `preparedAt: string` (start time for breastmilk), `consumedAt: string | null`, `status: "active" | "pending" | "completed"` (pending only for ended breastmilk awaiting oz), `createdAt: string`, `updatedAt?: string`. CSV adds an optional `type` column; old exports without it import as formula.
 
 ## Scope limits
 - **Ounces only** everywhere, including storage, charts, import and export, with no other units or conversion
@@ -40,10 +42,10 @@ A responsive, client-side **SPA** for parents to track prepared and consumed mil
 - No diaper, sleep, growth or medication tracking
 
 ## Visual design
-- **Primary:** Sage `#91BFAF` (primary buttons, daily chart), Powder Blue `#A9C9E8` (secondary buttons, weekly chart), Peach `#F5D9C8` (duration chart), Lavender `#E9DDF2` (distribution chart)
+- **Primary:** Sage `#91BFAF` (primary buttons, daily formula line), Powder Blue `#A9C9E8` (secondary buttons, weekly formula bars), Peach `#F5D9C8` (duration formula line), Lavender `#E9DDF2` (distribution formula bars), Soft Rose `#E8B4C0` (breastmilk series, Begin/End buttons and badge)
 - **Backgrounds:** Warm Ivory `#FAF9F6` (page), White `#FFFFFF` (cards), Soft Sage `#F0F4F1` (active feedings)
 - **Text:** Deep Forest `#354A45` (headings), Muted Gray `#82918B` (body)
-- **Warning/delete:** Dusty Coral `#D98E82`
+- **Warning/delete:** Dusty Coral `#D98E82` (use dark coral `#8A3F35` for error text on light backgrounds)
 - Use darker text on pastels for contrast.
 - **Fonts:** Nunito Sans (headings), Inter (body; medium or semibold numbers)
 - **Style:** Rounded cards (12–16px), subtle borders and shadows, generous spacing, soft buttons, clear inputs, readable chart labels and tooltips, minimal animation and decoration

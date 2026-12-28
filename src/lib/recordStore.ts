@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import type { FeedingRecord } from '../types/feeding'
 import {
+  completeBreastmilkRecord,
   completeRecord,
+  createActiveBreastmilk,
   createActiveRecord,
   deleteRecord,
+  endBreastmilkRecord,
   getAllRecords,
   updateRecordAmounts,
 } from './records'
@@ -34,16 +37,35 @@ export function useRecords(): FeedingRecord[] {
   return useSyncExternalStore(subscribe, () => records)
 }
 
-/** Prepare a new bottle and start its timer. */
+/** Prepare a new formula bottle and start its timer. */
 export async function addPreparedRecord(preparedAmount: number): Promise<FeedingRecord> {
   const record = await createActiveRecord(preparedAmount)
   await refreshRecords()
   return record
 }
 
-/** Mark a bottle as consumed at the given moment. */
+/** Mark a formula bottle as consumed at the given moment. */
 export async function markConsumed(id: string, consumedAt: Date = new Date()): Promise<void> {
   await completeRecord(id, consumedAt)
+  await refreshRecords()
+}
+
+/** Begin a breastmilk session and start its timer. */
+export async function beginBreastmilk(now: Date = new Date()): Promise<FeedingRecord> {
+  const record = await createActiveBreastmilk(now)
+  await refreshRecords()
+  return record
+}
+
+/** End an active breastmilk session at the given moment; awaits oz entry. */
+export async function endBreastmilk(id: string, endedAt: Date = new Date()): Promise<void> {
+  await endBreastmilkRecord(id, endedAt)
+  await refreshRecords()
+}
+
+/** Save the manually entered consumed oz for an ended breastmilk session. */
+export async function completeBreastmilk(id: string, consumedAmount: number): Promise<void> {
+  await completeBreastmilkRecord(id, consumedAmount)
   await refreshRecords()
 }
 

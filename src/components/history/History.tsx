@@ -33,7 +33,7 @@ export function History({ period }: HistoryProps) {
     if (!resolved) return []
     const completed = records
       .filter((r) => isConsumedInPeriod(r, resolved))
-      .sort((a, b) => b.consumedAt!.localeCompare(a.consumedAt!))
+      .sort((a, b) => Date.parse(b.consumedAt!) - Date.parse(a.consumedAt!))
 
     const byDay = new Map<string, DayGroup>()
     for (const record of completed) {

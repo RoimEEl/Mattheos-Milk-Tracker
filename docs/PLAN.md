@@ -29,17 +29,27 @@ Build everything in `AGENTS.md` in **sequential phases**, testing and verifying 
 10. **Production:** Run type checks, tests and the production build, fix errors, check the console, verify persistence and major features, add Vercel configuration only (no deployment), and document setup and run instructions.
 
 ## Final acceptance
-All `AGENTS.md` requirements are met, feeding operations and timers work accurately, CONSUMED generates consumption timestamps, stats and charts are correct, history is editable and persistent, import/export works, the UI is responsive, **only oz** is used and the production build succeeds.
+All `AGENTS.md` requirements are met, feeding operations and timers work accurately, CONSUMED/End generate consumption timestamps, breastmilk pending flows work and persist, stats and charts are correct (including formula/breastmilk splits), history is editable and persistent, import/export works, the UI is responsive, **only oz** is used and the production build succeeds.
 
 ## Execution rules
 Follow the phase order, inspect code before changing it, don't needlessly overwrite working features, keep logic out of UI, avoid unnecessary dependencies and scope creep, update docs when decisions change, **commit and push after each phase**, **report completed work and open issues after each phase**, and don't close a phase until it passes verification.
 
 ## Resolved decisions
 - Calculations module comes before History (Phase 3).
-- History edits: only prepared and consumed amounts; timestamps are never editable.
+- History edits: only amounts; timestamps are never editable. Formula: prepared and consumed; breastmilk: consumed only.
 - Filters apply to Statistics, Charts and History. Today's total and today's count cards are always fixed to today in Asia/Manila.
 - Weekly average divisor = period length in calendar days ÷ 7.
 - Timezone is fixed to Asia/Manila.
-- Fractional oz allowed; prepared > 0; consumed between 0 and prepared inclusive.
+- Fractional oz allowed; formula prepared > 0; formula consumed between 0 and prepared inclusive; breastmilk consumed 0 or greater.
 - Vitest + React Testing Library added as dev dependencies.
 - Vercel configuration only; no deployment. Commit and push after each phase.
+
+## Breastmilk addition (post-v1)
+Design doc: `docs/superpowers/specs/2026-12-28-breastmilk-design.md`.
+- **Data:** `FeedingRecord.type: 'formula' | 'breastmilk'` (missing type normalizes to formula), `preparedAmount: number | null`, new status `pending` for ended breastmilk awaiting manual oz. Timers use `preparedAt` as start time.
+- **Flow:** "Begin breastmilk" starts an active session; "End" captures end time immediately, stops timer, shows ended duration and an inline consumed-oz form. Saving completes the record; pending sessions persist across refresh and are excluded from stats until completed.
+- **History:** type badges; breastmilk rows show Started/Ended/Consumed/Duration; edits limited to consumed oz.
+- **Statistics:** combined totals/averages/sessions/latest feeding with formula/breastmilk split hints; today cards still fixed to today.
+- **Charts:** Soft Rose `#E8B4C0` for breastmilk; daily and duration charts use two lines (formula keeps its color), weekly and distribution use grouped side-by-side bars; legends and tooltips name both series.
+- **Transfer:** CSV adds optional `type` column (old files import as formula); JSON carries `type`.
+- **Tests:** lifecycle, validation, pending persistence, history edit, statistics split, series builders, transfer round-trip/back-compat.

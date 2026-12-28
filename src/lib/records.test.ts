@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
+  completeBreastmilkRecord,
   completeRecord,
+  createActiveBreastmilk,
   createActiveRecord,
   deleteRecord,
+  endBreastmilkRecord,
   getAllRecords,
   getActiveRecords,
   updateRecordAmounts,
@@ -74,6 +77,50 @@ describe('records CRUD', () => {
     const record = await createActiveRecord(2)
     await deleteRecord(record.id)
     expect(await getAllRecords()).toEqual([])
+  })
+
+  it('runs the breastmilk lifecycle: begin, end, enter oz', async () => {
+    const started = new Date('2026-12-28T01:00:00.000Z')
+    const ended = new Date('2026-12-28T01:20:00.000Z')
+    const active = await createActiveBreastmilk(started)
+    expect(active).toMatchObject({
+      type: 'breastmilk',
+      preparedAmount: null,
+      consumedAmount: null,
+      preparedAt: started.toISOString(),
+      status: 'active',
+    })
+
+    const pending = await endBreastmilkRecord(active.id, ended)
+    expect(pending.status).toBe('pending')
+    expect(pending.consumedAt).toBe(ended.toISOString())
+    expect(pending.consumedAmount).toBeNull()
+    expect(await getActiveRecords()).toHaveLength(0)
+
+    const done = await completeBreastmilkRecord(active.id, 3.25)
+    expect(done.status).toBe('completed')
+    expect(done.consumedAmount).toBe(3.25)
+  })
+
+  it('validates breastmilk transitions', async () => {
+    const bm = await createActiveBreastmilk(new Date('2026-12-28T01:00:00.000Z'))
+    await expect(completeBreastmilkRecord(bm.id, 2)).rejects.toThrow()
+    await expect(completeRecord(bm.id)).rejects.toThrow()
+    await endBreastmilkRecord(bm.id, new Date('2026-12-28T01:10:00.000Z'))
+    await expect(endBreastmilkRecord(bm.id)).rejects.toThrow()
+    await expect(completeBreastmilkRecord(bm.id, -1)).rejects.toThrow()
+    const formula = await createActiveRecord(4)
+    await expect(endBreastmilkRecord(formula.id)).rejects.toThrow()
+  })
+
+  it('edits only consumed amount for breastmilk records', async () => {
+    const bm = await createActiveBreastmilk(new Date('2026-12-28T01:00:00.000Z'))
+    await endBreastmilkRecord(bm.id, new Date('2026-12-28T01:10:00.000Z'))
+    await completeBreastmilkRecord(bm.id, 2)
+    const updated = await updateRecordAmounts(bm.id, { consumedAmount: 4.5 })
+    expect(updated.consumedAmount).toBe(4.5)
+    await expect(updateRecordAmounts(bm.id, { preparedAmount: 4 })).rejects.toThrow()
+    await expect(updateRecordAmounts(bm.id, { consumedAmount: -1 })).rejects.toThrow()
   })
 
   it('ignores corrupted records when reading', async () => {

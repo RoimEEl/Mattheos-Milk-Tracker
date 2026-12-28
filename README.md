@@ -4,11 +4,12 @@ A responsive, client-side single-page app for parents to track prepared and cons
 
 ## Features
 
-- **Preparation:** enter an amount in oz (fractional allowed) to start an active feeding with its own `HH:MM:SS` timer (accurate after refresh or reopening).
+- **Preparation:** enter an amount in oz (fractional allowed) to start an active formula feeding with its own `HH:MM:SS` timer (accurate after refresh or reopening).
 - **CONSUMED:** one press captures the time, stops the timer, completes the record and moves it to History.
+- **Breastmilk:** **Begin breastmilk** starts a session with a live timer; **End** captures the end time and asks for the consumed ounces (0 or greater). Ended sessions stay pending across refresh until the oz is saved, then join History, stats and charts. Editing a breastmilk record changes consumed oz only.
 - **Actual consumption:** defaults to prepared and can be edited later, always between 0 and the prepared amount.
-- **Statistics cards:** today's total, daily average, weekly average, latest feeding, average per feeding and today's completed sessions.
-- **Charts:** daily consumption, weekly consumption, feeding distribution by time of day and duration trend.
+- **Statistics cards:** today's total, daily average, weekly average, latest feeding, average per feeding and today's completed sessions — formula and breastmilk combined, with the split shown in each card's hint.
+- **Charts:** daily consumption, weekly consumption, feeding distribution by time of day and duration trend — formula and breastmilk shown as separate lines or grouped bars (Soft Rose `#E8B4C0` for breastmilk).
 - **Filters:** last 7/30/90 days, all time or custom range, applied to Statistics, Charts and History. Today's total and today's count always reflect today in Asia/Manila.
 - **History:** completed records grouped by consumption date with daily totals; edit prepared/consumed amounts or delete with confirmation.
 - **Data:** automatic IndexedDB persistence, JSON/CSV export and validated import (merges by id; nothing is saved if any record is invalid).
