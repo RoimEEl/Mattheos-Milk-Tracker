@@ -4,6 +4,8 @@ import App from './App'
 import { db } from './lib/db'
 import { refreshRecords } from './lib/recordStore'
 
+vi.mock('./lib/supabase', () => ({ createSupabase: () => null }))
+
 describe('App layout', () => {
   it('renders all main sections', () => {
     render(<App />)

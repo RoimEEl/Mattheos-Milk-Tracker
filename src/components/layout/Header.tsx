@@ -1,6 +1,6 @@
 import { Milk } from 'lucide-react'
+import { AccountControls } from './AccountControls'
 import { DataControls } from './DataControls'
-import { SyncControls } from './SyncControls'
 
 /** Top application bar with the app name, timezone note and data controls. */
 export function Header() {
@@ -15,7 +15,7 @@ export function Header() {
           <p className="text-sm">Prepared and consumed milk · oz · Asia/Manila</p>
         </div>
         <div className="flex flex-wrap items-start justify-end gap-2">
-          <SyncControls />
+          <AccountControls />
           <DataControls />
         </div>
       </div>

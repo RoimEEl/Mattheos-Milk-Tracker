@@ -6,7 +6,14 @@ import { refreshRecords } from './recordStore'
 import { onLocalChange } from './syncBus'
 import { mergeRecords, type RemoteRow } from './syncMerge'
 
-export type SyncStatus = 'unconfigured' | 'signed-out' | 'syncing' | 'synced' | 'error' | 'offline'
+export type SyncStatus =
+  | 'unconfigured'
+  | 'initializing'
+  | 'signed-out'
+  | 'syncing'
+  | 'synced'
+  | 'error'
+  | 'offline'
 
 export interface SyncState {
   status: SyncStatus
@@ -147,23 +154,18 @@ function unsubscribeRealtime(): void {
   channelUserId = null
 }
 
-/** Send a magic sign-in link to the given email address. */
-export async function sendMagicLink(email: string): Promise<void> {
+/** Sign in with an email and password created by the site owner in Supabase. */
+export async function signInWithPassword(email: string, password: string): Promise<void> {
   if (!client) throw new Error('Sync is not configured.')
-  const { error } = await client.auth.signInWithOtp({
-    email,
-    options: {
-      shouldCreateUser: false,
-      emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
-    },
-  })
+  const { error } = await client.auth.signInWithPassword({ email, password })
   if (error) throw new Error(error.message)
 }
 
-/** Sign out of sync (local data stays on the device). */
+/** Sign out and return to the login screen (local data stays on the device). */
 export async function signOut(): Promise<void> {
   if (!client) return
-  await client.auth.signOut()
+  const { error } = await client.auth.signOut()
+  if (error) throw new Error(error.message)
 }
 
 /**
@@ -173,7 +175,7 @@ export async function signOut(): Promise<void> {
 export function initSync(supabase: SupabaseClient | null): () => void {
   if (!supabase) return () => {}
   client = supabase
-  setState({ status: 'signed-out', email: null, lastSyncedAt: null, error: null })
+  setState({ status: 'initializing', email: null, lastSyncedAt: null, error: null })
 
   const { data: authSubscription } = supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user) {
