@@ -73,7 +73,7 @@ export function DataControls() {
         onChange={(e) => handleImport(e.target.files?.[0])}
       />
       {message && (
-        <p role="status" className={`w-full text-right text-xs ${isError ? 'text-coral' : 'text-forest'}`}>
+        <p role="status" className={`w-full text-right text-xs ${isError ? 'text-coral-dark' : 'text-forest'}`}>
           {message}
         </p>
       )}

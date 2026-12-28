@@ -112,6 +112,41 @@ describe('PreparationForm and active timers', () => {
     expect(screen.getByLabelText('Elapsed time')).toHaveTextContent('30:00:00')
   })
 
+  it('ignores a rapid double submit', async () => {
+    render(<PreparationForm />)
+    fireEvent.change(screen.getByLabelText('Amount prepared (oz)'), {
+      target: { value: '5' },
+    })
+    const button = screen.getByRole('button', { name: 'Submit' })
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    expect(await screen.findByText('5 oz prepared')).toBeInTheDocument()
+    expect(await getAllRecords()).toHaveLength(1)
+  })
+
+  it('shows the error when CONSUMED cannot complete a record', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T04:00:00.000Z'))
+    await db.records.put({
+      id: 'future',
+      preparedAmount: 4,
+      consumedAmount: null,
+      preparedAt: '2026-12-28T05:00:00.000Z',
+      consumedAt: null,
+      status: 'active',
+      createdAt: '2026-12-28T05:00:00.000Z',
+    })
+    await act(async () => {
+      await refreshRecords()
+    })
+    render(<PreparationForm />)
+    fireEvent.click(screen.getByRole('button', { name: /CONSUMED/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid completion time')
+    expect((await getAllRecords())[0].status).toBe('active')
+  })
+
   it('CONSUMED captures the click time and completes the record', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-28T01:00:00.000Z'))

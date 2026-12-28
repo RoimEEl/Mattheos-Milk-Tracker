@@ -37,15 +37,16 @@ export function parseFeedingRecord(raw: unknown): FeedingRecord | null {
     if (Date.parse(r.consumedAt) < Date.parse(r.preparedAt)) return null
   }
 
+  const toIso = (value: string) => new Date(value).toISOString()
   const record: FeedingRecord = {
     id: r.id,
     preparedAmount: r.preparedAmount,
     consumedAmount: r.consumedAmount as number | null,
-    preparedAt: r.preparedAt,
-    consumedAt: r.consumedAt as string | null,
+    preparedAt: toIso(r.preparedAt),
+    consumedAt: r.consumedAt === null ? null : toIso(r.consumedAt as string),
     status: r.status,
-    createdAt: r.createdAt,
+    createdAt: toIso(r.createdAt),
   }
-  if (r.updatedAt !== undefined) record.updatedAt = r.updatedAt
+  if (r.updatedAt !== undefined) record.updatedAt = toIso(r.updatedAt)
   return record
 }

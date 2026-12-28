@@ -31,6 +31,18 @@ describe('parseFeedingRecord', () => {
     expect(parseFeedingRecord(completed)).toEqual(completed)
   })
 
+  it('normalizes offset timestamps to canonical UTC ISO strings', () => {
+    const parsed = parseFeedingRecord({
+      ...completed,
+      preparedAt: '2026-12-28T09:00:00+08:00',
+      consumedAt: '2026-12-28T09:30:00+08:00',
+      createdAt: '2026-12-28T09:00:00+08:00',
+    })
+    expect(parsed?.preparedAt).toBe('2026-12-28T01:00:00.000Z')
+    expect(parsed?.consumedAt).toBe('2026-12-28T01:30:00.000Z')
+    expect(parsed?.createdAt).toBe('2026-12-28T01:00:00.000Z')
+  })
+
   it('rejects non-objects', () => {
     expect(parseFeedingRecord(null)).toBeNull()
     expect(parseFeedingRecord('x')).toBeNull()

@@ -84,7 +84,7 @@ export function HistoryItem({ record }: HistoryItemProps) {
           </label>
         </div>
         {error && (
-          <p role="alert" className="mt-2 text-xs font-medium text-coral">
+          <p role="alert" className="mt-2 text-xs font-medium text-coral-dark">
             {error}
           </p>
         )}
@@ -137,7 +137,7 @@ export function HistoryItem({ record }: HistoryItemProps) {
               <button
                 type="button"
                 onClick={() => void removeRecord(record.id)}
-                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-forest"
+                className="rounded-xl bg-coral px-3 py-1.5 text-sm font-semibold text-[#1f2a27]"
               >
                 Delete
               </button>

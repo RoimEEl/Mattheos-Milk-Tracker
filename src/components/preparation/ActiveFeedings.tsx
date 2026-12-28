@@ -12,12 +12,17 @@ interface ActiveCardProps {
 
 function ActiveCard({ record, now }: ActiveCardProps) {
   const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const elapsed = now.getTime() - Date.parse(record.preparedAt)
 
   const handleConsumed = () => {
     const consumedAt = new Date()
     setPending(true)
-    void markConsumed(record.id, consumedAt).catch(() => setPending(false))
+    setError(null)
+    void markConsumed(record.id, consumedAt).catch((err: unknown) => {
+      setPending(false)
+      setError(err instanceof Error ? err.message : 'Could not mark feeding as consumed.')
+    })
   }
 
   return (
@@ -27,6 +32,11 @@ function ActiveCard({ record, now }: ActiveCardProps) {
           {record.preparedAmount} oz prepared
         </p>
         <p className="text-xs">Prepared at {formatManilaTime(record.preparedAt)}</p>
+        {error && (
+          <p role="alert" className="mt-1 text-xs font-medium text-coral-dark">
+            {error}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-4">
         <span
